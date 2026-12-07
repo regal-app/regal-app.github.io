@@ -15,11 +15,23 @@
   const COURIER_KEY = /courier|kurier|kuri[eé]r|driver|vodic/i;
   let names = {};                                              // číslo kuriéra → meno, ktoré si zadal (len v tomto počítači)
   let noneName = 'JUDINY';                                     // kto nosí zásielky bez skenu (kuriér v údajoch nie je)
+  let namesLoaded = false, learned = {};                       // mená zistené skôr, než sa načítali uložené
   chrome.storage.local.get(['courierNames', 'noCourierName']).then((r) => {
-    names = r.courierNames || {};
+    names = { ...(r.courierNames || {}), ...learned };
+    namesLoaded = true;
+    if (Object.keys(learned).length) chrome.storage.local.set({ courierNames: names }).catch(() => {});
     if (typeof r.noCourierName === 'string') noneName = r.noCourierName;
     dirty = true;
-  }).catch(() => {});
+  }).catch(() => { namesLoaded = true; });
+  /** Zapamätá si meno kuriéra k jeho číslu natrvalo (aby ho ukázal aj na druhý deň). Ručne zadané meno neprepíše. */
+  function learnName(id, name) {
+    id = String(id || '').trim(); name = String(name || '').trim().toUpperCase().slice(0, 20);
+    if (!/^\d{3,}$/.test(id) || !/^[A-Z0-9]{3,}$/.test(name)) return;
+    if (!namesLoaded) { if (!learned[id]) learned[id] = name; return; }
+    if (names[id]) return;
+    names[id] = name;
+    chrome.storage.local.set({ courierNames: names }).catch(() => {});
+  }
   const text = (el) => (el?.innerText ?? el?.textContent ?? '').replace(/\s+/g, ' ').trim();
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const norm = (s) => String(s ?? '').toUpperCase().replace(/[\s\-_.]/g, '');
@@ -132,7 +144,7 @@
         const code = vals.map(String).find((v) => KNOWN.test(v));
         if (code && !num) {
           const c = code.match(KNOWN)[1].toUpperCase();
-          for (const v of vals) if (String(v) !== code && String(v).length >= 3) courierIds.set(String(v), c);
+          for (const v of vals) if (String(v) !== code && String(v).length >= 3) { courierIds.set(String(v), c); learnName(v, c); }
           courierIds.set(code, c);
         }
       });
@@ -318,6 +330,12 @@
     inp.dispatchEvent(new Event('input', { bubbles: true }));
     inp.dispatchEvent(new Event('change', { bubbles: true }));
   }
+  const PAIR_RE = /\b(\d{8,})\s*-\s*([A-Z0-9]{3,})\b/g;   // „70303200040555 - JUDINY“ v zozname kuriérov
+  function learnFromModal(cm) {
+    const texts = [cm.courier, ...[...cm.m.querySelectorAll('option')].map((o) => o.textContent || ''),
+      ...[...document.querySelectorAll('mat-option, .mat-option, .mat-mdc-option, [role="option"]')].map((o) => o.textContent || '')];
+    for (const t of texts) for (const [, id, name] of String(t).matchAll(PAIR_RE)) learnName(id, name);
+  }
   let filledFor = null;
   function fillCourierPassword() {
     const cm = courierModal();
@@ -326,6 +344,7 @@
       cm.pw.dataset.regalWatch = '1';
       cm.pw.addEventListener('input', (e) => { if (e.isTrusted) cm.pw.dataset.regalFilled = ''; });
     }
+    learnFromModal(cm);
     if (!courierChosen(cm.courier)) return;
     const key = courierKey(cm.courier);
     if (filledFor === key) return;
@@ -348,6 +367,7 @@
     if (!cm?.confirm || !cm.confirm.contains(e.target)) return;
     const chosen = courierChosen(cm.courier);
     if (chosen && cm.pw?.value) { pwds[courierKey(cm.courier)] = cm.pw.value; chrome.storage.local.set({ courierPasswords: pwds }).catch(() => {}); }
+    rows().forEach(note);                 // zaškrtnutie tesne pred „Potvrdiť“ (posledná kontrola mohla byť skôr)
     const all = [...known.values()];
     const numbers = all.filter((r) => r.checked).map((r) => r.number);
     if (!numbers.length) return;
