@@ -560,7 +560,9 @@
     .head button:hover { background: #1E2740; color: #EEF1F7; }
     .mini .body { display: none; }
     .card { width: 320px; }
-    .head .num { flex: 1; font-size: 13px; color: #A3ADC4; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .head .num { flex: 1; min-width: 0; display: flex; align-items: baseline; justify-content: flex-end; gap: 1px; font-size: 13px; color: #A3ADC4; white-space: nowrap; }
+    .head .num .pre { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+    .head .num .last5 { flex: 0 0 auto; font: 800 19px ui-monospace, Consolas, monospace; letter-spacing: .04em; color: #16203A; background: #FFC21A; border-radius: 6px; padding: 1px 5px; margin-left: 3px; }
     .logo { width: 18px; height: 18px; }
     .body > * { min-width: 0; }
     .body { padding: 12px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; max-height: calc(100vh - 90px); overflow: auto; }
@@ -705,7 +707,10 @@
   }
 
   function render() {
-    numEl.textContent = current ? fmt(current) : view === 'history' ? 'posledné PIN-y' : view === 'check' ? 'kontrola PIN-ov' : 'čakám na číslo zásielky';
+    // posledných 5 znakov zvýraznených – podľa nich sa zásielka najľahšie nájde na štítku
+    const headPre = (n) => { let f = fmt(n), k = 0; while (f && k < 5) { if (f.slice(-1) !== ' ') k++; f = f.slice(0, -1); } return f.trimEnd(); };
+    if (current) numEl.innerHTML = `<span class="pre">${esc(headPre(current))}</span><b class="last5" title="Posledných 5 znakov čísla zásielky">${esc(current.slice(-5))}</b>`;
+    else numEl.textContent = view === 'history' ? 'posledné PIN-y' : view === 'check' ? 'kontrola PIN-ov' : 'čakám na číslo zásielky';
     if (!current) {
       if (view === 'check' && checkRun?.result) {
         const res = checkRun.result;
