@@ -169,7 +169,9 @@
     .grip { cursor: grab; padding: 4px 2px 4px 6px; color: #7F8AA6; font-size: 14px; letter-spacing: -2px; user-select: none; }
     .grip:active { cursor: grabbing; }
     b { font-size: 13px; font-weight: 700; }
+    .logo { width: 20px; height: 20px; flex: 0 0 auto; margin-right: -2px; }
     .to { min-width: 118px; font-size: 12.5px; color: #A3ADC4; white-space: nowrap; }
+    .to:empty { display: none; }
     .to b { font-size: 13.5px; color: #EEF1F7; }
     .ok { color: #4CC79A; font-weight: 700; } .err { color: #FF8A8A; font-weight: 600; white-space: normal; max-width: 260px; }
     .bar.armed { box-shadow: 0 0 0 3px #2FA77B, 0 14px 32px -12px rgba(0,0,0,.7); }
@@ -178,7 +180,7 @@
     .shake { animation: sh .3s; } @keyframes sh { 25% { transform: translateX(-4px); } 75% { transform: translateX(4px); } }
   </style>
   <div class="bar" title="Heslo zákazníka: 6 znakov = SPS (Balíkovo), 5 znakov = Packeta. Enter = vyhľadať.">
-    <span class="grip" data-grip title="Potiahni a presuň">⋮⋮</span><b>Heslo</b>
+    <span class="grip" data-grip title="Potiahni a presuň">⋮⋮</span><svg class="logo" viewBox="0 0 32 32" aria-hidden="true"><rect x="3" y="4" width="26" height="24" rx="3" fill="none" stroke="#fff" stroke-width="2.6"/><path d="M3 13h26M3 21h26M16 4v24" stroke="#fff" stroke-width="2.6"/><rect x="18.5" y="14.8" width="8" height="4.6" rx="1" fill="#FFC21A"/></svg><b>Heslo</b>
     <slot></slot>
     <span class="to" data-to></span>
   </div>`;
@@ -213,7 +215,7 @@
     to.className = 'to';
     bar.classList.toggle('armed', Boolean(armed && !pin));
     if (!pin && armed) { to.className = 'to arm'; to.innerHTML = `${armed.text} · <span class="go">Enter = vydať</span> · Esc = nie`; return; }
-    if (!pin) to.innerHTML = `${PACKETA_LEN} = Packeta · ${SPS_LEN} = SPS`;
+    if (!pin) to.innerHTML = '';
     else if (t) to.innerHTML = `→ <b style="color:${COLOR[t]}">${NAME[t]}</b> &nbsp;Enter ↵`;
     else to.textContent = `${pin.length} ${pin.length === 1 ? 'znak' : pin.length < 5 ? 'znaky' : 'znakov'}`;
   }
@@ -271,7 +273,8 @@
   // ---------------------------------------------------------------- poloha (dá sa presunúť, pamätá sa pre každú stránku)
   let pos = null;
   function place() {
-    const w = host.offsetWidth || 330, h = host.offsetHeight || 44;
+    const br = host.getBoundingClientRect();
+    const w = br.width || 330, h = br.height || 44;
     const p = pos || (site === 'sps' ? { x: Math.round(innerWidth / 2 - w / 2), y: 6 } : { x: 16, y: innerHeight - h - 16 });
     const x = Math.max(0, Math.min(innerWidth - w, p.x)), y = Math.max(0, Math.min(innerHeight - h, p.y));
     host.style.left = `${x}px`; host.style.top = `${y}px`;
@@ -338,6 +341,20 @@
     }, true);
   }
 
+  // rovnaká veľkosť na Balíkove aj na Packete: vyrovná priblíženie stránky (CSS zoom) aj prehliadača (Ctrl +/−)
+  let dprRef = null;
+  chrome.storage.local.get('hesloDpr').then((r) => { dprRef = r.hesloDpr || null; fitZoom(); }).catch(() => {});
+  function fitZoom() {
+    const css = ['documentElement', 'body'].reduce((z, k) => z * (parseFloat(getComputedStyle(document[k] || document.documentElement).zoom) || 1), 1);
+    const dpr = window.devicePixelRatio || 1;
+    if (site === 'sps' && dprRef !== dpr) { dprRef = dpr; chrome.storage.local.set({ hesloDpr: dpr }).catch(() => {}); }
+    const z = ((site === 'sps' ? 1 : (dprRef || dpr) / dpr) / css).toFixed(3);
+    const tf = z === '1.000' ? '' : `scale(${z})`;
+    if (host.style.transform !== tf) { host.style.transformOrigin = '0 0'; host.style.transform = tf; place(); }
+  }
+  addEventListener('resize', fitZoom);
+  setInterval(fitZoom, 3000);
+  fitZoom();
   const mount = () => { if (!host.isConnected) { document.documentElement.append(host); hint(); place(); } };
   mount();
   setInterval(mount, 2000);   // stránka si niekedy prekreslí celé telo
