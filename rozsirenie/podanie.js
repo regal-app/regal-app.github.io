@@ -58,19 +58,22 @@
   const root = host.attachShadow({ mode: 'open' });
   root.innerHTML = `
   <style>
-    * { box-sizing: border-box; font-family: 'Segoe UI', system-ui, sans-serif; }
-    .card { width: 420px; max-width: calc(100vw - 32px); background: #fff; color: #16203A; border-radius: 14px; box-shadow: 0 12px 34px -10px rgba(10,16,32,.45), 0 0 0 1px rgba(22,32,58,.12); overflow: hidden; }
-    .head { display: flex; align-items: center; gap: 8px; padding: 8px 12px; background: #16203A; color: #fff; font-size: 13px; }
-    .head b { font-size: 13px; } .head span { flex: 1; opacity: .85; }
-    .head button { all: unset; cursor: pointer; width: 22px; text-align: center; border-radius: 6px; }
+    * { box-sizing: border-box; font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; }
+    .card { background: #141C2F; color: #EEF1F7; border-radius: 16px; box-shadow: 0 22px 48px -18px rgba(0,0,0,.75), 0 0 0 1px #26314D; overflow: hidden; }
+    .head { display: flex; align-items: center; gap: 8px; padding: 9px 10px 9px 12px; background: #0B1120; color: #EEF1F7; border-bottom: 1px solid #26314D; cursor: pointer; user-select: none; font-size: 13px; }
+    .head b { font-size: 13px; letter-spacing: .02em; }
+    .head button { all: unset; cursor: pointer; width: 24px; height: 24px; text-align: center; line-height: 24px; border-radius: 7px; font-size: 15px; color: #A3ADC4; }
+    .head button:hover { background: #1E2740; color: #EEF1F7; }
+    .mini .body { display: none; }
+    .card { width: 420px; max-width: calc(100vw - 32px); }
+    .head { cursor: default; } .head span { flex: 1; color: #A3ADC4; }
     .body { padding: 10px 12px; display: grid; gap: 8px; }
     .st { font-size: 14px; line-height: 1.4; }
-    .st.ok { color: #17845F; font-weight: 600; } .st.err { color: #C62F2F; } .st.warn { color: #9A5B00; }
-    .num { font-size: 18px; font-weight: 800; letter-spacing: .02em; }
-    label { display: flex; gap: 8px; align-items: center; font-size: 13px; color: #4B5670; cursor: pointer; }
-    input { width: 16px; height: 16px; accent-color: #1F4FD8; }
-    .log { font-size: 12px; color: #4B5670; }
-    .mini .body { display: none; }
+    .st.ok { color: #4CC79A; font-weight: 600; } .st.err { color: #FF8A8A; } .st.warn { color: #F0A23A; }
+    .num { font-size: 18px; font-weight: 800; letter-spacing: .02em; color: #FFC21A; }
+    label { display: flex; gap: 8px; align-items: center; font-size: 13px; color: #A3ADC4; cursor: pointer; }
+    input { width: 16px; height: 16px; accent-color: #FFC21A; }
+    .log { font-size: 12px; color: #A3ADC4; }
   </style>
   <div class="card">
     <div class="head"><b>Regál</b><span>podanie z mobilu</span><button data-mini title="Zbaliť / rozbaliť">▾</button></div>

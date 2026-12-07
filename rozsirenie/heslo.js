@@ -164,17 +164,17 @@
   root.innerHTML = `
   <style>
     * { box-sizing: border-box; font-family: 'Segoe UI', system-ui, sans-serif; }
-    .bar { display: flex; align-items: center; gap: 8px; padding: 5px 8px 5px 4px; background: #16203A; color: #fff; border-radius: 12px;
-      box-shadow: 0 8px 24px -8px rgba(10,16,32,.55), 0 0 0 1px rgba(255,255,255,.08); }
-    .grip { cursor: grab; padding: 4px 2px 4px 6px; opacity: .55; font-size: 14px; letter-spacing: -2px; user-select: none; }
+    .bar { display: flex; align-items: center; gap: 8px; padding: 5px 8px 5px 4px; background: #0B1120; color: #EEF1F7; border-radius: 14px;
+      box-shadow: 0 14px 32px -12px rgba(0,0,0,.7), 0 0 0 1px #26314D; }
+    .grip { cursor: grab; padding: 4px 2px 4px 6px; color: #7F8AA6; font-size: 14px; letter-spacing: -2px; user-select: none; }
     .grip:active { cursor: grabbing; }
     b { font-size: 13px; font-weight: 700; }
-    .to { min-width: 118px; font-size: 12.5px; color: #B8C0D0; white-space: nowrap; }
-    .to b { font-size: 13.5px; }
-    .ok { color: #7BE0B0; font-weight: 700; } .err { color: #FFB4A8; font-weight: 600; white-space: normal; max-width: 260px; }
-    .bar.armed { box-shadow: 0 0 0 3px #17845F, 0 8px 24px -8px rgba(10,16,32,.55); }
-    .to.arm { color: #fff; white-space: normal; max-width: 430px; line-height: 1.3; }
-    .to.arm .go { color: #7BE0B0; font-weight: 800; } .cod { color: #FFC21A; }
+    .to { min-width: 118px; font-size: 12.5px; color: #A3ADC4; white-space: nowrap; }
+    .to b { font-size: 13.5px; color: #EEF1F7; }
+    .ok { color: #4CC79A; font-weight: 700; } .err { color: #FF8A8A; font-weight: 600; white-space: normal; max-width: 260px; }
+    .bar.armed { box-shadow: 0 0 0 3px #2FA77B, 0 14px 32px -12px rgba(0,0,0,.7); }
+    .to.arm { color: #EEF1F7; white-space: normal; max-width: 430px; line-height: 1.3; }
+    .to.arm .go { color: #4CC79A; font-weight: 800; } .cod { color: #FFC21A; }
     .shake { animation: sh .3s; } @keyframes sh { 25% { transform: translateX(-4px); } 75% { transform: translateX(4px); } }
   </style>
   <div class="bar" title="Heslo zákazníka: 6 znakov = SPS (Balíkovo), 5 znakov = Packeta. Enter = vyhľadať.">
@@ -195,7 +195,7 @@
   const INP_CSS = 'all: initial; box-sizing: border-box; display: inline-block; width: 150px; height: 32px; margin: 0; padding: 0 10px; border-radius: 8px; '
     + 'border: 2px solid BORDER; background: #fff; color: #16203A; font: 700 19px ui-monospace, Consolas, monospace; letter-spacing: 2px; '
     + 'line-height: 28px; text-transform: none; box-shadow: none; outline: none; cursor: text; vertical-align: middle;';
-  const inpStyle = (focus) => inp.setAttribute('style', INP_CSS.replace('BORDER', focus ? '#6C8DFF' : '#fff'));
+  const inpStyle = (focus) => inp.setAttribute('style', INP_CSS.replace('BORDER', focus ? '#FFC21A' : '#fff'));
   inpStyle(false);
   inp.addEventListener('focus', () => inpStyle(true));
   inp.addEventListener('blur', () => inpStyle(false));

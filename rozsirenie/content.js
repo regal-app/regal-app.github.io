@@ -539,59 +539,62 @@
   <style>
     :host { all: initial; }
     * { box-sizing: border-box; font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; }
-    .card { width: 320px; background: #fff; color: #16203A; border-radius: 14px; box-shadow: 0 12px 34px -10px rgba(10,16,32,.45), 0 0 0 1px rgba(22,32,58,.12); overflow: hidden; }
-    .head { display: flex; align-items: center; gap: 8px; padding: 8px 10px 8px 12px; background: #16203A; color: #fff; cursor: pointer; user-select: none; }
+    .card { background: #141C2F; color: #EEF1F7; border-radius: 16px; box-shadow: 0 22px 48px -18px rgba(0,0,0,.75), 0 0 0 1px #26314D; overflow: hidden; }
+    .head { display: flex; align-items: center; gap: 8px; padding: 9px 10px 9px 12px; background: #0B1120; color: #EEF1F7; border-bottom: 1px solid #26314D; cursor: pointer; user-select: none; font-size: 13px; }
     .head b { font-size: 13px; letter-spacing: .02em; }
-    .head .num { flex: 1; font-size: 13px; opacity: .85; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .head button { all: unset; cursor: pointer; width: 24px; height: 24px; text-align: center; line-height: 24px; border-radius: 6px; font-size: 16px; }
-    .head button:hover { background: rgba(255,255,255,.15); }
+    .head button { all: unset; cursor: pointer; width: 24px; height: 24px; text-align: center; line-height: 24px; border-radius: 7px; font-size: 15px; color: #A3ADC4; }
+    .head button:hover { background: #1E2740; color: #EEF1F7; }
+    .mini .body { display: none; }
+    .card { width: 320px; }
+    .head .num { flex: 1; font-size: 13px; color: #A3ADC4; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .logo { width: 18px; height: 18px; }
     .body > * { min-width: 0; }
     .body { padding: 12px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; max-height: calc(100vh - 90px); overflow: auto; }
-    .place { display: flex; align-items: center; gap: 12px; padding: 8px 12px; border-radius: 10px; background: #FFC21A; color: #16203A;
+    .place { display: flex; align-items: center; gap: 12px; padding: 8px 12px; border-radius: 12px; color: #16203A;
       border: 5px solid transparent; background: linear-gradient(#FFC21A,#FFC21A) padding-box, repeating-linear-gradient(-45deg,#16203A 0 9px,#FFC21A 9px 18px) border-box; }
-    .place.allegro { background: linear-gradient(#E6D7FF,#E6D7FF) padding-box, repeating-linear-gradient(-45deg,#7B3FCF 0 9px,#E6D7FF 9px 18px) border-box; }
+    .place.allegro { background: linear-gradient(#B286FF,#B286FF) padding-box, repeating-linear-gradient(-45deg,#16203A 0 9px,#B286FF 9px 18px) border-box; }
     .big { font-size: 38px; font-weight: 800; line-height: .95; letter-spacing: -.01em; }
     .where { font-size: 14px; font-weight: 600; line-height: 1.2; }
-    .meta { font-size: 13px; color: #4B5670; }
-    .note { font-size: 13px; background: #EEF1F4; padding: 6px 8px; border-radius: 8px; }
-    svg.map { width: 100%; height: auto; display: block; background: #F4F6F1; border-radius: 8px; }
+    .meta { font-size: 13px; color: #A3ADC4; }
+    .note { font-size: 13px; background: #1A2338; border: 1px solid #26314D; padding: 6px 8px; border-radius: 8px; }
+    svg.map { width: 100%; height: auto; display: block; background: #0F1729; border-radius: 10px; border: 1px solid #26314D; }
     .msg { font-size: 14px; line-height: 1.4; }
-    .msg.err { color: #C62F2F; } .msg.warn { color: #9A5B00; } .msg.ok { color: #17845F; font-weight: 600; }
-    .muted { color: #7B849A; } .err { color: #C62F2F; }
+    .msg.err { color: #FF8A8A; } .msg.warn { color: #F0A23A; } .msg.ok { color: #4CC79A; font-weight: 600; }
+    .muted { color: #7F8AA6; } .err { color: #FF8A8A; }
     .row { display: flex; gap: 8px; }
-    .btn { all: unset; box-sizing: border-box; min-width: 0; cursor: pointer; flex: 1; text-align: center; padding: 9px 10px; border-radius: 9px; font-size: 14px; font-weight: 600; border: 1.5px solid #C3CBD6; color: #16203A; }
-    .btn:hover { border-color: #7B849A; }
-    .btn.danger { background: #C62F2F; border-color: #C62F2F; color: #fff; }
-    .btn.primary { background: #1F4FD8; border-color: #1F4FD8; color: #fff; }
+    .btn { all: unset; box-sizing: border-box; min-width: 0; cursor: pointer; flex: 1; text-align: center; padding: 9px 10px; border-radius: 10px; font-size: 14px; font-weight: 600; border: 1px solid #33405F; background: #1A2338; color: #EEF1F7; }
+    .btn:hover { border-color: #7F8AA6; background: #1E2740; }
+    .btn.danger { background: #E5484D; border-color: #E5484D; color: #fff; }
+    .btn.primary { background: #FFC21A; border-color: #FFC21A; color: #16203A; }
+    .btn.primary:hover { background: #FFCF4A; }
     .btn.sm { flex: 0 0 auto; padding: 5px 9px; font-size: 13px; }
     .btn.pulse { animation: pulse 1s ease-in-out 3; }
-    @keyframes pulse { 50% { box-shadow: 0 0 0 5px rgba(198,47,47,.3); } }
+    @keyframes pulse { 50% { box-shadow: 0 0 0 5px rgba(229,72,77,.35); } }
     .btn[disabled] { opacity: .5; pointer-events: none; }
-    .link { all: unset; cursor: pointer; font-size: 13px; color: #1F4FD8; font-weight: 600; }
-    .mini .body { display: none; }
+    .link { all: unset; cursor: pointer; font-size: 13px; color: #FFC21A; font-weight: 600; }
     .mini { width: auto; max-width: 320px; }
-    .cash { border-radius: 10px; background: #E9F7EF; border: 2px solid #17845F; padding: 8px 10px; display: grid; gap: 7px; }
+    .cash { border-radius: 12px; background: rgba(47,167,123,.12); border: 1.5px solid #2FA77B; padding: 8px 10px; display: grid; gap: 7px; }
     .cash-top { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; font-size: 14px; font-weight: 600; }
-    .cash-top b { font-size: 26px; font-weight: 800; }
+    .cash-top b { font-size: 26px; font-weight: 800; color: #FFC21A; }
     .cash-row { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
-    .cash-l { font-size: 13px; color: #4B5670; }
-    .chip { cursor: pointer; padding: 3px 6px; border-radius: 8px; border: 1.5px solid #9CC7B0; background: #fff; font-size: 14px; font-weight: 700; }
-    .chip.on { background: #17845F; border-color: #17845F; color: #fff; }
-    .cash-in { width: 50px; height: 30px; border: 1.5px solid #9CC7B0; border-radius: 8px; padding: 0 6px; font-size: 14px; }
-    .cash-out { font-size: 15px; } .cash-out b { font-size: 22px; font-weight: 800; }
-    .pend { border-radius: 10px; background: #FFF3CC; border: 2px solid #FFC21A; padding: 8px 10px; display: grid; gap: 6px; }
-    .pend-h { font-size: 13px; font-weight: 700; }
+    .cash-l { font-size: 13px; color: #A3ADC4; }
+    .chip { cursor: pointer; padding: 3px 6px; border-radius: 8px; border: 1px solid #33405F; background: #1A2338; color: #EEF1F7; font-size: 14px; font-weight: 700; }
+    .chip.on { background: #2FA77B; border-color: #2FA77B; color: #fff; }
+    .cash-in { width: 50px; height: 30px; border: 1px solid #33405F; background: #0F1729; color: #EEF1F7; border-radius: 8px; padding: 0 6px; font-size: 14px; }
+    .cash-out { font-size: 15px; } .cash-out b { font-size: 22px; font-weight: 800; color: #4CC79A; }
+    .pend { border-radius: 12px; background: rgba(255,194,26,.10); border: 1.5px solid #FFC21A; padding: 8px 10px; display: grid; gap: 6px; }
+    .pend-h { font-size: 13px; font-weight: 700; color: #FFC21A; }
     .pend-n { font-size: 15px; font-weight: 700; letter-spacing: .02em; }
-    .pin { font: 800 18px ui-monospace, Consolas, monospace; letter-spacing: .08em; }
+    .pin { font: 800 18px ui-monospace, Consolas, monospace; letter-spacing: .08em; color: #FFC21A; }
     .hist { display: grid; gap: 4px; max-height: 330px; overflow: auto; }
-    .h-row { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 8px; background: #EEF1F4; }
+    .h-row { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 10px; background: #1A2338; border: 1px solid #26314D; }
     .h-info { flex: 1; min-width: 0; }
     .h-n { font-size: 13px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .h-m { font-size: 12px; color: #4B5670; }
+    .h-m { font-size: 12px; color: #A3ADC4; }
     .h-btns { display: grid; gap: 4px; }
     .pend .row { gap: 6px; } .pend .row .btn { padding-left: 4px; padding-right: 4px; font-size: 14px; }
-    .btn.deliv { border-color: #17845F; color: #17845F; }
+    .btn.deliv { border-color: #2FA77B; color: #4CC79A; }
+    input::placeholder { color: #7F8AA6; }
   </style>
   <div class="card" part="card">
     <div class="head" data-toggle title="Zbaliť / rozbaliť">
@@ -652,19 +655,20 @@
     if (!z?.groups) return '';
     const W = 320, H = 200, pts = (q) => q.map(([x, y]) => `${(x * W).toFixed(1)},${(y * H).toFixed(1)}`).join(' ');
     let s = '';
-    const area = (k, fill, stroke, dash) => { const g = z.groups[k]; if (g?.quad) s += `<polygon points="${pts(g.quad)}" fill="${fill}" stroke="${stroke}" stroke-width="${p.location === k ? 3 : 1.5}" ${dash ? 'stroke-dasharray="4 3"' : ''}/>`; };
-    area('table', p.location === 'table' ? '#FFE08A' : '#D8C1A0', p.location === 'table' ? '#16203A' : '#9C7A55');
-    area('front', p.location === 'front' ? '#FFE08A' : '#E3E8E1', p.location === 'front' ? '#16203A' : '#8FA39A', true);
-    area('allegro', p.location === 'allegro' ? '#FFC21A' : '#E6D7FF', '#7B3FCF');
+    // farby ako mapa v Regáli: tmavé police, drevený stôl, dlaždice pred stolom, žltá = hľadané miesto
+    const area = (k, fill, stroke, dash, w) => { const g = z.groups[k]; if (g?.quad) s += `<polygon points="${pts(g.quad)}" fill="${fill}" stroke="${stroke}" stroke-width="${w}" ${dash ? 'stroke-dasharray="5 4"' : ''}/>`; };
+    area('table', '#8A6A48', p.location === 'table' ? '#FFC21A' : '#5E4630', false, p.location === 'table' ? 3 : 2);
+    area('front', '#18213A', p.location === 'front' ? '#FFC21A' : '#33405F', true, p.location === 'front' ? 3 : 1.5);
+    area('allegro', p.location === 'allegro' ? '#FFC21A' : '#C9A06A', p.location === 'allegro' ? '#16203A' : '#8A6A40', false, 2);
     for (const sec of sectors(z)) {
       const on = p.location === 'shelf' && p.sector === sec.sector;
       const [cx, cy] = centroid(sec.poly);
-      s += `<polygon points="${pts(sec.poly)}" fill="${on ? '#FFC21A' : '#D8C1A0'}" stroke="${on ? '#16203A' : '#9C7A55'}" stroke-width="${on ? 2.5 : 1}"/>`;
-      s += `<text x="${cx * W}" y="${cy * H + 3.5}" font-size="10" font-weight="700" text-anchor="middle" fill="#4A3826">${sec.sector}</text>`;
+      s += `<polygon points="${pts(sec.poly)}" fill="${on ? '#FFC21A' : '#1E2D5C'}" stroke="${on ? '#16203A' : '#2A3B6E'}" stroke-width="${on ? 2.5 : 1}"/>`;
+      s += `<text x="${cx * W}" y="${cy * H + 3.5}" font-size="10" font-weight="700" text-anchor="middle" fill="${on ? '#16203A' : '#B7CCFF'}">${sec.sector}</text>`;
     }
     if ((p.location === 'table' || p.location === 'front') && p.x != null) {
       const ink = p.slot ? (p.location === 'front' ? '#1F4FD8' : '#111') : '#FFC21A';
-      s += `<circle cx="${p.x * W}" cy="${p.y * H}" r="${p.slot ? 10 : 7}" fill="${ink}" stroke="${p.slot ? '#FFC21A' : '#16203A'}" stroke-width="2.5"/>`;
+      s += `<circle cx="${p.x * W}" cy="${p.y * H}" r="${p.slot ? 10 : 7}" fill="${ink}" stroke="#FFC21A" stroke-width="2.5"/>`;
       if (p.slot) s += `<text x="${p.x * W}" y="${p.y * H + 4}" font-size="11" font-weight="800" text-anchor="middle" fill="#fff">${p.slot}</text>`;
     }
     return `<svg class="map" viewBox="0 0 ${W} ${H}" aria-label="Mapa uloženia">${s}</svg>`;
@@ -742,7 +746,7 @@
           <div class="row"><span class="btn primary" data-resume>Pokračovať</span><span class="btn deliv" data-delivered title="Zásielku si zákazníkovi vydal, len Regál to nezachytil – označí ju ako vydanú a odstráni z Regálu">Vydaná</span><span class="btn" data-dismiss title="Zákazník si zásielku nevzal">Nevydané</span></div>
         </div>` : ''}
         <div class="msg">Po zadaní PIN v Balíkove sa tu ukáže, kde je zásielka uložená.</div>
-        <form class="row" data-manual><input data-manual-input placeholder="Číslo zásielky" style="flex:2;min-width:0;padding:8px 10px;border:1.5px solid #C3CBD6;border-radius:9px;font-size:14px">
+        <form class="row" data-manual><input data-manual-input placeholder="Číslo zásielky" style="flex:2;min-width:0;padding:8px 10px;border:1px solid #33405F;background:#0F1729;color:#EEF1F7;border-radius:10px;font-size:14px">
         <button class="btn" style="flex:1">Hľadať</button></form>
         ${pinList.length ? `<span class="link" data-hist>Posledné PIN-y (${pinList.length})</span>` : ''}`;
       root.querySelector('[data-manual]').addEventListener('submit', (e) => {
@@ -802,7 +806,7 @@
     }
     const big = p.location === 'shelf' ? p.sector : p.location === 'allegro' ? 'Allegro' : p.slot ? String(p.slot) : p.location === 'table' ? 'Stôl' : 'Pred stolom';
     const whereTxt = p.slot && (p.location === 'table' || p.location === 'front') ? (p.location === 'table' ? 'Pracovný stôl · čierne číslo na balíku' : 'Pred stolom · modré číslo na balíku') : (LOC[p.location] || '');
-    const bigStyle = p.slot && p.location === 'front' ? ' style="color:#1F4FD8"' : '';
+    const bigStyle = p.slot && p.location === 'front' ? ' style="color:#1F4FD8"' : '';   // modrá fixka pred stolom (na žltej karte)
     const relLabel = state.watching ? 'Čakám na potvrdenie…' : state.awaitRelease ? 'Vydaná? Odstrániť z Regálu' : 'Vydaná – odstrániť';
     body.innerHTML = `
       <div class="place${p.location === 'allegro' ? ' allegro' : ''}"><span class="big"${bigStyle}>${esc(big)}</span><span class="where">${esc(whereTxt)}</span></div>

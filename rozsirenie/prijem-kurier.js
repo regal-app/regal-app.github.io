@@ -380,24 +380,29 @@
   const root = host.attachShadow({ mode: 'open' });
   root.innerHTML = `
   <style>
-    * { box-sizing: border-box; font-family: 'Segoe UI', system-ui, sans-serif; }
-    .card { width: 460px; max-width: calc(100vw - 32px); background: #fff; color: #16203A; border-radius: 14px; box-shadow: 0 12px 34px -10px rgba(10,16,32,.45), 0 0 0 1px rgba(22,32,58,.12); overflow: hidden; }
-    .head { display: flex; align-items: center; gap: 8px; padding: 8px 12px; background: #16203A; color: #fff; font-size: 13px; cursor: pointer; }
-    .head b { font-size: 13px; } .head span { flex: 1; opacity: .85; } .head span[data-sum] { flex: 0 0 auto; white-space: nowrap; }
-    .body { padding: 10px 12px; display: grid; gap: 8px; max-height: 60vh; overflow: auto; }
+    * { box-sizing: border-box; font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; }
+    .card { background: #141C2F; color: #EEF1F7; border-radius: 16px; box-shadow: 0 22px 48px -18px rgba(0,0,0,.75), 0 0 0 1px #26314D; overflow: hidden; }
+    .head { display: flex; align-items: center; gap: 8px; padding: 8px 12px; background: #0B1120; color: #EEF1F7; box-shadow: inset 0 -1px 0 #26314D; cursor: pointer; user-select: none; font-size: 13px; }
+    .head b { font-size: 13px; letter-spacing: .02em; }
+    .head button { all: unset; cursor: pointer; width: 24px; height: 24px; text-align: center; line-height: 24px; border-radius: 7px; font-size: 15px; color: #A3ADC4; }
+    .head button:hover { background: #1E2740; color: #EEF1F7; }
     .mini .body { display: none; }
-    .g { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 9px; background: #EEF1F4; }
+    .card { width: 460px; max-width: calc(100vw - 32px); }
+    .head span { flex: 1; color: #A3ADC4; } .head span[data-sum] { flex: 0 0 auto; white-space: nowrap; color: #EEF1F7; }
+    .body { padding: 10px 12px; display: grid; gap: 8px; max-height: 60vh; overflow: auto; }
+    .g { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 10px; background: #1A2338; box-shadow: inset 0 0 0 1px #26314D; }
     .g .t { flex: 1; font-size: 14px; } .g .t b { font-size: 15px; }
-    .g .n { font: 800 18px ui-monospace, Consolas, monospace; min-width: 2ch; text-align: right; }
-    .btn { all: unset; box-sizing: border-box; cursor: pointer; padding: 6px 10px; border-radius: 8px; font-size: 13px; font-weight: 600; border: 1.5px solid #C3CBD6; }
-    .btn.primary { background: #1F4FD8; border-color: #1F4FD8; color: #fff; }
+    .g .n { font: 800 18px ui-monospace, Consolas, monospace; min-width: 2ch; text-align: right; color: #FFC21A; }
+    .btn { all: unset; box-sizing: border-box; cursor: pointer; padding: 6px 10px; border-radius: 9px; font-size: 13px; font-weight: 600; border: 1.5px solid #33405F; background: #1A2338; color: #EEF1F7; }
+    .btn:hover { border-color: #7F8AA6; }
+    .btn.primary { background: #FFC21A; border-color: #FFC21A; color: #16203A; }
     .busy .btn { opacity: .45; pointer-events: none; }
-    .note { font-size: 12.5px; color: #4B5670; line-height: 1.4; }
-    .ok { color: #17845F; font-weight: 600; } .warn { color: #9A5B00; font-weight: 600; }
-    .link { cursor: pointer; font-size: 12px; color: #1F4FD8; font-weight: 600; text-decoration: underline; }
-    .scan { padding: 8px 10px; border-radius: 9px; font-size: 13px; line-height: 1.45; display: grid; gap: 4px; background: #EEF1F4; }
-    .scan.good { background: #E3F4EC; } .scan.bad { background: #FDF0EC; }
-    .scan .miss { color: #A3261A; } .scan .extra { color: #7A4B00; } .scan .btn { justify-self: start; margin-top: 2px; }
+    .note { font-size: 12.5px; color: #A3ADC4; line-height: 1.4; }
+    .ok { color: #4CC79A; font-weight: 600; } .warn { color: #F0A23A; font-weight: 600; }
+    .link { cursor: pointer; font-size: 12px; color: #FFC21A; font-weight: 600; text-decoration: underline; }
+    .scan { padding: 8px 10px; border-radius: 10px; font-size: 13px; line-height: 1.45; display: grid; gap: 4px; background: #1A2338; box-shadow: inset 0 0 0 1px #26314D; }
+    .scan.good { background: rgba(47,167,123,.14); box-shadow: inset 0 0 0 1px #2FA77B; } .scan.bad { background: rgba(255,107,107,.12); box-shadow: inset 0 0 0 1px #FF6B6B; }
+    .scan .miss { color: #FF8A8A; } .scan .extra { color: #F0A23A; } .scan .btn { justify-self: start; margin-top: 2px; }
   </style>
   <div class="card">
     <div class="head" data-toggle><b>Regál</b><span>príjem od kuriéra</span><span data-sum style="flex:0"></span></div>
@@ -409,8 +414,8 @@
   root.querySelector('[data-toggle]').addEventListener('click', () => card.classList.toggle('mini'));
 
   let dirty = true, lastKey = '', busy = false, groups = [];
-  const COLORS = { JUDINY: '#1F4FD8', JANGAM: '#17845F', KURTN7: '#B0570B' };
-  const PALETTE = ['#7B3FCF', '#C62F2F', '#0E7C86', '#9A5B00'];
+  const COLORS = { JUDINY: '#4F7BFF', JANGAM: '#2FA77B', KURTN7: '#E07A2E' };
+  const PALETTE = ['#B286FF', '#FF6B6B', '#2CC4AE', '#F0A23A'];
   const colorOf = (c, i) => COLORS[c?.label] || (i >= 0 ? PALETTE[i % PALETTE.length] : '#5A6478');
   const NONE_KEY = '\u0000bez-skenu';
   const NONE_ROW = '#A0A8B8';                                  // sivý pásik pri zásielkach bez skenu
