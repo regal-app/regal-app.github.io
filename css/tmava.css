@@ -401,18 +401,23 @@ html[data-areas]:not([data-areas~="table"]) [data-area="table"],
 html[data-areas]:not([data-areas~="front"]) [data-area="front"],
 html[data-areas]:not([data-areas~="allegro"]) [data-area="allegro"] { display: none !important; }
 
-/* úvodná obrazovka pre neprihlásených */
-.welcome { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; overflow-y: auto;
-  padding: max(24px, env(safe-area-inset-top)) 18px max(24px, env(safe-area-inset-bottom));
-  background: radial-gradient(120% 80% at 50% 0%, #17213A 0%, var(--paper) 60%); }
+/* úvodná obrazovka pre neprihlásených – variant C: stlmená mapa políc v pozadí */
+.welcome { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; overflow-y: auto; isolation: isolate;
+  padding: max(24px, env(safe-area-inset-top)) 18px max(24px, env(safe-area-inset-bottom)); background: #0B1120; }
+.welcome::before { content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+  background: radial-gradient(60% 70% at 50% 50%, rgba(11,17,32,.96) 0%, rgba(11,17,32,.86) 45%, rgba(11,17,32,.35) 100%); }
+.wl-map { position: fixed; inset: 0; width: 100%; height: 100%; z-index: -2; pointer-events: none; }
 .welcome[hidden] { display: none; }
 html.signed-out body { overflow: hidden; }
-.wl-card { width: min(400px, 100%); text-align: center; }
-.wl-logo { width: 96px; height: 96px; margin: 0 auto 14px; filter: drop-shadow(0 14px 28px rgba(0,0,0,.5)); }
+.wl-card { width: min(420px, 100%); box-sizing: border-box; text-align: center; background: var(--card); border: 1px solid #263152;
+  border-radius: 22px; padding: 34px 28px 26px; box-shadow: 0 30px 60px -30px #000; }
+.wl-logo { width: 72px; height: 72px; margin: 0 auto 14px; }
 .wl-logo svg { width: 100%; height: 100%; display: block; }
-.welcome h1 { font: 700 44px/1 var(--f-sign); margin: 0 0 8px; letter-spacing: -.01em; color: var(--ink); }
-.wl-tag { margin: 0 0 26px; color: var(--ink-2); font-size: 15px; line-height: 1.45; }
-.wl-form { text-align: left; background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 20px 18px 18px; box-shadow: var(--shadow); }
-.wl-submit { width: 100%; min-height: 48px; font-size: 16px; }
+.welcome h1 { font: 700 40px/1 var(--f-sign); margin: 0 0 6px; letter-spacing: -.01em; color: var(--ink); }
+.wl-tag { margin: 0 0 22px; color: var(--ink-2); font-size: 15px; line-height: 1.45; }
+.wl-form { text-align: left; }
+.wl-submit { width: 100%; min-height: 50px; font-size: 16px; }
 .wl-foot { margin: 16px 0 0; color: var(--ink-3); font-size: 13px; }
 .wl-foot .link { color: var(--ink-2); }
+@media (max-width: 480px) { .wl-card { padding: 28px 20px 22px; } }
+@media (max-aspect-ratio: 3/4) { .wl-map { width: 330%; left: -10%; right: auto; } }

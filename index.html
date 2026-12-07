@@ -23,17 +23,31 @@
 
   <!-- Úvodná obrazovka pre neprihlásených – rovnaká pre všetkých, bez dát z posledného účtu -->
   <section id="welcome" class="welcome" aria-labelledby="welcome-title" hidden>
+    <svg class="wl-map" viewBox="0 0 1280 800" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+      <g stroke="#151E33" stroke-width="1"><path d="M0 80H1280M0 160H1280M0 240H1280M0 320H1280M0 400H1280M0 480H1280M0 560H1280M0 640H1280M0 720H1280M80 0V800M160 0V800M240 0V800M320 0V800M400 0V800M480 0V800M560 0V800M640 0V800M720 0V800M800 0V800M880 0V800M960 0V800M1040 0V800M1120 0V800M1200 0V800"/></g>
+      <g fill="#16234A">
+        <rect x="60" y="70" width="120" height="96" rx="12"/><rect x="190" y="70" width="120" height="96" rx="12"/><rect x="320" y="70" width="120" height="96" rx="12" fill="#1F2E5E"/>
+        <rect x="60" y="200" width="120" height="96" rx="12"/><rect x="190" y="200" width="120" height="96" rx="12" fill="#1F2E5E"/><rect x="320" y="200" width="120" height="96" rx="12"/>
+        <rect x="840" y="70" width="120" height="96" rx="12" fill="#1F2E5E"/><rect x="970" y="70" width="120" height="96" rx="12"/><rect x="1100" y="70" width="120" height="96" rx="12"/>
+        <rect x="840" y="200" width="120" height="96" rx="12"/><rect x="970" y="200" width="120" height="96" rx="12"/><rect x="1100" y="200" width="120" height="96" rx="12" fill="#1F2E5E"/>
+        <rect x="60" y="520" width="380" height="200" rx="18" fill="#2A2420"/>
+        <rect x="840" y="520" width="380" height="200" rx="18" fill="#141C30" stroke="#22304F" stroke-dasharray="8 6"/>
+      </g>
+      <g fill="#3B3226"><rect x="110" y="590" width="54" height="40" rx="4"/><rect x="200" y="620" width="60" height="44" rx="4"/></g>
+      <g fill="#26355F"><rect x="900" y="580" width="54" height="40" rx="4"/><rect x="1060" y="630" width="62" height="44" rx="4"/></g>
+      <rect x="970" y="70" width="120" height="96" rx="12" fill="none" stroke="#FFC21A" stroke-opacity=".55" stroke-width="3"/>
+    </svg>
     <div class="wl-card">
       <div class="wl-logo"><svg viewBox="0 0 512 512" aria-hidden="true"><rect width="512" height="512" rx="112" fill="#24304F"/><g fill="none" stroke="#fff" stroke-width="30"><rect x="96" y="104" width="320" height="304" rx="24"/><path d="M96 210h320M96 310h320M256 104v304"/></g><rect x="282" y="230" width="104" height="60" rx="10" fill="#FFC21A"/></svg></div>
       <h1 id="welcome-title">Regál</h1>
-      <p class="wl-tag">Kde je zásielka – evidencia uložených zásielok na výdajnom mieste.</p>
+      <p class="wl-tag">Kde je zásielka</p>
       <form id="welcome-form" class="wl-form" novalidate>
         <label class="field"><span>Meno alebo e-mail</span><input name="email" type="text" inputmode="email" autocomplete="username" autocapitalize="none" spellcheck="false" required></label>
         <label class="field"><span>Heslo</span><input name="password" type="password" autocomplete="current-password" minlength="6" required></label>
         <p class="field-msg error" data-welcome-msg role="alert"></p>
         <button type="submit" class="btn primary wl-submit">Prihlásiť sa</button>
       </form>
-      <p class="wl-foot">Prihlasovacie údaje dostaneš od správcu Regálu. <button type="button" class="link" data-welcome-signup>Nový účet e-mailom</button></p>
+      <p class="wl-foot">Údaje dostaneš od správcu Regálu · <button type="button" class="link" data-welcome-signup>Nový účet</button></p>
     </div>
   </section>
 
