@@ -2,7 +2,7 @@
 // Súradnice bodov sú 0..1 voči fotke → po zmene veľkosti okna, otočení mobilu
 // alebo zoome sa vždy prepočítajú cez aktuálny getBoundingClientRect().
 import { allSectors, centroid, displayPoint, AREA_LABELS, SCHEMATIC_SIZE, clamp01, pointInPoly, isAxisRect } from './geometry.js';
-import { SHELF_GROUPS } from './config.js';
+import { SHELF_GROUPS, areaName } from './config.js';
 
 const SVGNS = 'http://www.w3.org/2000/svg';
 const TAP_SLOP = 7;
@@ -443,7 +443,7 @@ export class MapView {
       const label = svg('text', { x: c[0] * W, y: ly, class: `zone-label zone-label-${name}`, 'text-anchor': 'middle', 'dominant-baseline': null });
       if (name === 'front') {
         // úzky pás → dva riadky
-        ['Pred', 'stolom'].forEach((t, i) => { const ts = svg('tspan', { x: c[0] * W, dy: i ? '1.1em' : 0 }); ts.textContent = t; label.append(ts); });
+        areaName('front').split(' ').slice(0, 2).forEach((t, i) => { const ts = svg('tspan', { x: c[0] * W, dy: i ? '1.1em' : 0 }); ts.textContent = t; label.append(ts); });
       } else label.textContent = AREA_LABELS[name];
       if (name !== 'allegro') o.append(label);
       else {
@@ -497,7 +497,17 @@ export class MapView {
       const side = centroid(groups[k].quad)[0] < 0.5 ? 'left' : 'right';
       if (!top[side] || b.y < top[side].y) top[side] = b;
     }
-    for (const [side, b] of Object.entries(top)) if (b && b.y - pad > 14) o.append(text(b.x - pad + 2, b.y - pad - 5, side === 'left' ? 'ĽAVÁ STENA' : 'PRAVÁ STENA', 'sc-wall-label'));
+    // názov steny: vlastný (zones.walls), prázdny = bez názvu, inak ĽAVÁ / PRAVÁ STENA
+    const wallName = (side) => String(z.walls && side in z.walls ? z.walls[side] || '' : side === 'left' ? 'ĽAVÁ STENA' : 'PRAVÁ STENA').toUpperCase();
+    for (const [side, b] of Object.entries(top)) if (b && b.y - pad > 14 && wallName(side)) o.append(text(b.x - pad + 2, b.y - pad - 5, wallName(side), 'sc-wall-label'));
+
+    // orientačné plochy bez zásielok (napr. police Packety) – iba prerušovaný obrys a názov
+    for (const d of Array.isArray(z.decor) ? z.decor : []) {
+      if (!Array.isArray(d?.quad) || d.quad.length !== 4) continue;
+      const b = box(d.quad);
+      o.append(rect(b, 'sc-decor', 10));
+      String(d.label || '').split('\n').slice(0, 3).forEach((t, i, all) => o.append(text(b.x + b.w / 2, b.y + b.h / 2 + (i - (all.length - 1) / 2) * 17 + 5, t, 'sc-decor-label', 'middle')));
+    }
 
     // police: dlaždice sektorov + doska + konzoly
     const byKey = {};
@@ -542,14 +552,15 @@ export class MapView {
     if (groups.table?.quad) {
       const b = box(groups.table.quad);
       o.append(rect(b, `sc-table${selArea === 'table' ? ' is-found' : ''}`, 12, { fill: 'url(#rg-wood)', filter: 'url(#rg-shadow)' }));
-      o.append(text(b.x + 10, b.y + 18, 'STÔL', 'sc-area-label'));
+      o.append(text(b.x + 10, b.y + 18, areaName('table').toUpperCase(), 'sc-area-label'));
     }
     if (groups.front?.quad) {
       const b = box(groups.front.quad);
       o.append(rect(b, `sc-front${selArea === 'front' ? ' is-found' : ''}`, 10, { fill: 'url(#rg-tiles)' }));
-      const lbl = text(b.x + 8, b.y + 16, b.w < 120 ? 'PRED' : 'PRED STOLOM', 'sc-area-label front');
-      o.append(lbl);
-      if (b.w < 120) o.append(text(b.x + 8, b.y + 29, 'STOLOM', 'sc-area-label front'));
+      const words = areaName('front').toUpperCase().split(' ');
+      const narrow = b.w < 120 && words.length > 1;
+      o.append(text(b.x + 8, b.y + 16, narrow ? words[0] : words.join(' '), 'sc-area-label front'));
+      if (narrow) o.append(text(b.x + 8, b.y + 29, words.slice(1).join(' '), 'sc-area-label front'));
     }
     if (groups.allegro?.quad) {
       const b = box(groups.allegro.quad);

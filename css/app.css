@@ -701,3 +701,4 @@ label.radio { display: flex; align-items: center; gap: 8px; }
 .label-manual input, .label-num { flex: 1 1 220px; min-width: 0; font: 700 1.1rem ui-monospace, Consolas, monospace; letter-spacing: .03em; padding: 10px 12px;
   border: 2px solid var(--line, #C3CBD6); border-radius: 10px; text-transform: uppercase; }
 [data-label-confirm] .actions { flex-basis: 100%; }
+.label-target { margin: 0 0 10px; }

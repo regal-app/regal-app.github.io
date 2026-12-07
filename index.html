@@ -87,7 +87,7 @@
     <button type="button" class="kpi" data-kpi="stock"><span class="kpi-head"><span class="kpi-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 3.5 7.5v9L12 21l8.5-4.5v-9zM3.5 7.5 12 12l8.5-4.5M12 12v9" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="kpi-label">V REGÁLI</span></span><span class="kpi-val"><b data-kv>–</b><small data-ks>zásielok</small></span><span class="kpi-bar" data-kb></span></button>
     <div class="kpi" data-kpi="today"><span class="kpi-head"><span class="kpi-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7V4h3M21 7V4h-3M3 17v3h3M21 17v3h-3M8 8v8M11 8v8M13.5 8v8M16 8v8" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="kpi-label">DNES ULOŽENÉ</span></span><span class="kpi-val"><b data-kv>–</b><small data-ks></small></span></div>
     <div class="kpi" data-kpi="delivered"><span class="kpi-head"><span class="kpi-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="kpi-label">DNES VYDANÉ</span></span><span class="kpi-val"><b data-kv>–</b><small data-ks></small></span></div>
-    <button type="button" class="kpi" data-kpi="floor"><span class="kpi-head"><span class="kpi-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h18v3H3zM5 12v8M19 12v8M8 9V5h8v4" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="kpi-label">STÔL · PRED STOLOM</span></span><span class="kpi-val"><b data-kv>–</b><small data-ks></small></span></button>
+    <button type="button" class="kpi" data-kpi="floor"><span class="kpi-head"><span class="kpi-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h18v3H3zM5 12v8M19 12v8M8 9V5h8v4" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="kpi-label" data-floor-label>STÔL · PRED STOLOM</span></span><span class="kpi-val"><b data-kv>–</b><small data-ks></small></span></button>
   </section>
   <section class="view-prehlad" aria-label="Denný prehľad" hidden>
     <div class="vp-head"><button type="button" class="btn small" data-rail="map">← Späť na mapu</button><h2>Denný prehľad</h2></div>
@@ -107,10 +107,10 @@
       <div class="map-tools">
         <ul class="legend" aria-label="Legenda">
           <li><i class="lg2 lg2-shelf"></i>Police</li>
-          <li><i class="lg2 lg2-table"></i>Stôl</li>
-          <li><i class="lg2 lg2-front"></i>Pred stolom</li>
-          <li><i class="lg2 lg2-allegro"></i>Allegro</li>
-          <li class="lg-hint">podrž balík na stole a potiahni = presun</li>
+          <li data-area="table"><i class="lg2 lg2-table"></i><span data-area-name="table">Stôl</span></li>
+          <li data-area="front"><i class="lg2 lg2-front"></i><span data-area-name="front">Pred stolom</span></li>
+          <li data-area="allegro"><i class="lg2 lg2-allegro"></i>Allegro</li>
+          <li class="lg-hint">podrž balík na ploche a potiahni = presun</li>
         </ul>
         <button type="button" class="btn small ret-btn" data-ret-on hidden title="Ukázať na mape zásielky po lehote">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14 4 9l5-5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/><path d="M4 9h10a6 6 0 0 1 0 12h-3" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
@@ -174,9 +174,9 @@
             <label><input type="radio" name="qb-size" value="m" checked><span>Stredná</span></label>
             <label><input type="radio" name="qb-size" value="l"><span>Veľká</span></label>
           </div>
-          <button type="button" class="btn small" data-qb-floor="table">Na stôl</button>
-          <button type="button" class="btn small" data-qb-floor="front">Pred stôl</button>
-          <button type="button" class="btn small allegro-btn" data-qb-allegro>Allegro</button>
+          <button type="button" class="btn small" data-qb-floor="table" data-area="table"><span data-area-name="table" data-kind="btn">Na stôl</span></button>
+          <button type="button" class="btn small" data-qb-floor="front" data-area="front"><span data-area-name="front" data-kind="btn">Pred stôl</span></button>
+          <button type="button" class="btn small allegro-btn" data-qb-allegro data-area="allegro">Allegro</button>
           <button type="button" class="btn small" data-qb-last hidden></button>
           <button type="button" class="btn small ghost" data-qb-note-toggle>+ Poznámka</button>
         </div>
@@ -189,7 +189,7 @@
     <aside class="side" aria-label="Zoznam zásielok">
       <div class="side-head">
         <div class="side-title"><h2>Uložené zásielky</h2>
-          <button type="button" class="btn small numbering-btn" id="numbering-btn" hidden title="Prideliť čísla balíkom na stole a pred stolom">Očíslovať stôl <b data-nb-count>0</b></button></div>
+          <button type="button" class="btn small numbering-btn" id="numbering-btn" hidden title="Prideliť čísla balíkom bez čísla">Očíslovať <b data-nb-count>0</b></button></div>
         <div class="filters" role="group" aria-label="Filtrovať podľa miesta" id="filters"></div>
       </div>
       <ul id="list" class="plist"></ul>
@@ -248,14 +248,14 @@
         </div>
       </fieldset>
       <fieldset class="field">
-        <legend>Veľkosť <small class="muted">(na mape stola a pred stolom)</small></legend>
+        <legend>Veľkosť <small class="muted">(na mape pri balíkoch s číslom)</small></legend>
         <div class="segmented">
           <label><input type="radio" name="size" value="s"><span>Malá</span></label>
           <label><input type="radio" name="size" value="m"><span>Stredná</span></label>
           <label><input type="radio" name="size" value="l"><span>Veľká</span></label>
         </div>
       </fieldset>
-      <label class="switch-row">
+      <label class="switch-row" data-area="allegro">
         <input type="checkbox" name="allegro" role="switch">
         <span class="switch" aria-hidden="true"></span>
         <span><b>Allegro zásielka</b><small>Po vypnutí vyberieš nové miesto na mape.</small></span>
@@ -331,7 +331,7 @@
         <button type="button" class="icon-btn" data-close aria-label="Zavrieť">✕</button>
       </header>
       <p class="hint">Prihlás sa rovnakým účtom v mobile aj na počítači – zásielky sa budú synchronizovať.</p>
-      <label class="field"><span>E-mail</span><input name="email" type="email" autocomplete="username" required></label>
+      <label class="field"><span>Meno alebo e-mail</span><input name="email" type="text" inputmode="email" autocomplete="username" autocapitalize="none" spellcheck="false" required></label>
       <label class="field"><span>Heslo</span><input name="password" type="password" autocomplete="current-password" minlength="6" required></label>
       <p class="field-msg error" data-login-msg role="alert"></p>
       <div class="actions split">

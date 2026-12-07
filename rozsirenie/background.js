@@ -3,6 +3,15 @@
 // • vyhľadanie zásielky a rozloženia mapy, vydanie zásielky
 // • zapnutie rozšírenia na konkrétnej stránke (napr. Balíkovo) – iba s výslovným povolením používateľa
 
+// Účty bez e-mailu (napr. výdajňa „Tulák“) – rovnaké pravidlo ako v aplikácii (js/auth.js).
+const NAME_DOMAIN = 'regal.invalid';
+function loginEmail(input) {
+  const v = String(input || '').trim();
+  if (v.includes('@')) return v.toLowerCase();
+  const slug = v.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+  return slug ? `${slug}@${NAME_DOMAIN}` : '';
+}
+
 const DEFAULTS = {
   supabaseUrl: 'https://pudvswjifctcskujrzlr.supabase.co',
   supabaseKey: 'sb_publishable_1uf5XK4NkDNF1OussTFXGA_pZQFwYkg',   // verejný (publishable) kľúč – dáta chránia pravidlá RLS
@@ -199,7 +208,13 @@ async function disableSite(origin) {
 }
 
 // po aktualizácii rozšírenia prenesieme nové nastavenia aj do už zapnutých stránok
-chrome.runtime.onInstalled.addListener(async () => {
+chrome.runtime.onInstalled.addListener(async (details) => {
+  // pôvodná inštalácia (Nová Dubnica): zásielky bez skenu dávala kuriérovi JUDINY – pri aktualizácii to ostane,
+  // nová inštalácia (iná výdajňa) začína bez mena a kuriéra si pomenuje sama
+  if (details?.reason === 'update') {
+    const { noCourierName } = await chrome.storage.local.get('noCourierName');
+    if (typeof noCourierName !== 'string') await chrome.storage.local.set({ noCourierName: 'JUDINY' });
+  }
   const regs = await chrome.scripting.getRegisteredContentScripts();
   const mine = regs.filter((r) => r.id.startsWith('regal-'));
   if (mine.length) {
@@ -244,6 +259,7 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
       switch (msg.type) {
         case 'lookup': return reply({ ok: true, ...(await lookup(msg.number)), appUrl: (await config()).appUrl });
         case 'release': return reply({ ok: true, result: await release(msg.number) });
+        case 'zones': return reply({ ok: true, zones: await zones().catch(() => null) });
         case 'restore': {
           const p = msg.parcel;
           const res = await api('/rest/v1/rpc/regal_upsert_parcel', { method: 'POST', body: { p: {
@@ -262,7 +278,7 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
         case 'queueTake': return reply({ ok: true, taken: await queueTake(msg.id) });
         case 'queueReturn': await queueReturn(msg.id); return reply({ ok: true });
         case 'login': {
-          const d = await authFetch('token?grant_type=password', { email: msg.email, password: msg.password });
+          const d = await authFetch('token?grant_type=password', { email: loginEmail(msg.email), password: msg.password });
           await setSession(toSession(d));
           zonesCache = { at: 0, zones: null };
           return reply({ ok: true, email: d.user?.email });

@@ -648,13 +648,18 @@
 
   function show() { if (!host.isConnected) document.documentElement.append(host); }
   // ---------------------------------------------------------------- mini mapa
-  const GROUPS = { A: 4, B: 4, C: 3, D: 4, E: 2, F: 2 };
+  const DEFAULT_GROUPS = { A: 4, B: 4, C: 3, D: 4, E: 2, F: 2 };
+  // rozloženie účtu (Regál: zones.shelves / zones.areas) – napr. výdajňa s policami S1–S4 a plochou „Pri dverách“
+  const groupsOf = (z) => (z?.shelves && typeof z.shelves === 'object' && !Array.isArray(z.shelves) ? z.shelves : DEFAULT_GROUPS);
+  const AREA_DEF = { table: ['Stôl', 'Pracovný stôl'], front: ['Pred stolom', 'Na zemi pred stolom'], allegro: ['Allegro', 'Fialová Allegro polica'] };
+  const areaShort = (z, k) => (typeof z?.areas?.[k] === 'string' && z.areas[k].trim()) || AREA_DEF[k]?.[0] || k;
+  const areaLong = (z, k) => (typeof z?.areas?.[k] === 'string' && z.areas[k].trim()) || AREA_DEF[k]?.[1] || k;
   const lerp = (a, b, u) => [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u];
   const qp = (q, u, v) => lerp(lerp(q[0], q[1], u), lerp(q[3], q[2], u), v);
   const centroid = (p) => [p.reduce((s, x) => s + x[0], 0) / p.length, p.reduce((s, x) => s + x[1], 0) / p.length];
   function sectors(z) {
     const out = [];
-    for (const [name, n] of Object.entries(GROUPS)) {
+    for (const [name, n] of Object.entries(groupsOf(z))) {
       const g = z.groups?.[name]; if (!g?.quad) continue;
       for (let i = 0; i < n; i++) {
         const a = i / n, b = (i + 1) / n;
@@ -662,7 +667,7 @@
           : [qp(g.quad, a, 0), qp(g.quad, b, 0), qp(g.quad, b, 1), qp(g.quad, a, 1)];
         if (g.tile) { const [cx, cy] = centroid(poly), [w, h] = g.tile; poly = [[cx - w / 2, cy - h / 2], [cx + w / 2, cy - h / 2], [cx + w / 2, cy + h / 2], [cx - w / 2, cy + h / 2]]; }
         else if (g.box) { const xs = poly.map((p) => p[0]); const y0 = (poly[0][1] + poly[1][1]) / 2, y1 = (poly[2][1] + poly[3][1]) / 2; poly = [[Math.min(...xs), y0], [Math.max(...xs), y0], [Math.max(...xs), y1], [Math.min(...xs), y1]]; }
-        out.push({ sector: `${name}${g.reverse ? n - i : i + 1}`, poly });
+        out.push({ sector: n === 1 ? name : `${name}${g.reverse ? n - i : i + 1}`, poly });
       }
     }
     return out;
@@ -676,6 +681,7 @@
     area('table', '#8A6A48', p.location === 'table' ? '#FFC21A' : '#5E4630', false, p.location === 'table' ? 3 : 2);
     area('front', '#18213A', p.location === 'front' ? '#FFC21A' : '#33405F', true, p.location === 'front' ? 3 : 1.5);
     area('allegro', p.location === 'allegro' ? '#FFC21A' : '#C9A06A', p.location === 'allegro' ? '#16203A' : '#8A6A40', false, 2);
+    for (const d of Array.isArray(z.decor) ? z.decor : []) if (Array.isArray(d?.quad)) s += `<polygon points="${pts(d.quad)}" fill="none" stroke="#5B6786" stroke-width="1.2" stroke-dasharray="5 4"/>`;
     for (const sec of sectors(z)) {
       const on = p.location === 'shelf' && p.sector === sec.sector;
       const [cx, cy] = centroid(sec.poly);
@@ -823,8 +829,12 @@
       bindCash();
       return;
     }
-    const big = p.location === 'shelf' ? p.sector : p.location === 'allegro' ? 'Allegro' : p.slot ? String(p.slot) : p.location === 'table' ? 'Stôl' : 'Pred stolom';
-    const whereTxt = p.slot && (p.location === 'table' || p.location === 'front') ? (p.location === 'table' ? 'Pracovný stôl · čierne číslo na balíku' : 'Pred stolom · modré číslo na balíku') : (LOC[p.location] || '');
+    const z = state.zones;
+    const big = p.location === 'shelf' ? p.sector : p.location === 'allegro' ? 'Allegro' : p.slot ? String(p.slot) : areaShort(z, p.location);
+    const shelfN = p.location === 'shelf' ? groupsOf(z)[p.sector] : 0;
+    const whereTxt = p.slot && (p.location === 'table' || p.location === 'front')
+      ? `${areaLong(z, p.location)} · ${p.location === 'table' ? 'čierne' : 'modré'} číslo na balíku`
+      : p.location === 'shelf' ? (shelfN === 1 ? 'Polica' : LOC.shelf) : (p.location in AREA_DEF ? areaLong(z, p.location) : LOC[p.location] || '');
     const bigStyle = p.slot && p.location === 'front' ? ' style="color:#1F4FD8"' : '';   // modrá fixka pred stolom (na žltej karte)
     const relLabel = state.watching ? 'Čakám na potvrdenie…' : state.awaitRelease ? 'Vydaná? Odstrániť z Regálu' : 'Vydaná – odstrániť';
     body.innerHTML = `

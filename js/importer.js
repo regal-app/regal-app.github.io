@@ -1,7 +1,7 @@
 // Import zásielok zo súboru (napr. „Export“ zo starej aplikácie). Formát starého exportu
 // nepoznáme presne, preto sa polia mapujú podľa bežných názvov a pred uložením sa zobrazí náhľad.
 import { recognize } from './tracking.js';
-import { SECTORS } from './config.js';
+import { sectorList } from './config.js';
 
 const pick = (o, names) => {
   const keys = Object.keys(o);
@@ -80,10 +80,10 @@ export async function parseImportFile(file) {
     let sector = pick(o, ['sector', 'sektor', 'slot', 'shelf', 'polica']);
     sector = sector ? String(sector).toUpperCase().replace(/\s/g, '') : null;
     let location = isAllegro ? 'allegro' : mapLocation(pick(o, ['location', 'place', 'miesto', 'umiestnenie', 'loc', 'where', 'area', 'zone', 'zona']));
-    if (!location && sector && SECTORS.includes(sector)) location = 'shelf';
+    if (!location && sector && sectorList().includes(sector)) location = 'shelf';
     const x = num(pick(o, ['x', 'posx', 'left', 'px'])), y = num(pick(o, ['y', 'posy', 'top', 'py']));
     if (!location) { problems.push({ row: i + 1, reason: `${rec.number}: chýba alebo je neznáme umiestnenie` }); return; }
-    if (location === 'shelf' && !SECTORS.includes(sector)) { problems.push({ row: i + 1, reason: `${rec.number}: neplatný sektor „${sector ?? ''}“` }); return; }
+    if (location === 'shelf' && !sectorList().includes(sector)) { problems.push({ row: i + 1, reason: `${rec.number}: neplatný sektor „${sector ?? ''}“` }); return; }
     if ((location === 'table' || location === 'front') && (x == null || y == null || x < 0 || x > 1 || y < 0 || y > 1)) {
       problems.push({ row: i + 1, reason: `${rec.number}: chýbajú súradnice bodu na stole/pred stolom` }); return;
     }

@@ -7,10 +7,11 @@ import { VideoWorkshop } from './video.js';
 import { parseImportFile } from './importer.js';
 import { recognize, normalize, formatNumber, getCustomFormats, saveCustomFormats } from './tracking.js';
 import { locate, defaultZones, displayPoint, AREA_LABELS } from './geometry.js';
-import { getConfig, saveConfig, LOCATIONS, PACKAGE_TYPES, APP_VERSION, SHELF_GROUPS, DEFAULT_PHOTO } from './config.js';
+import { getConfig, saveConfig, LOCATIONS, PACKAGE_TYPES, APP_VERSION, SHELF_GROUPS, DEFAULT_PHOTO, hasArea, areaName, isCustomArea, sectorList, AREA_KEYS, onLayoutChange } from './config.js';
 import { serialSupported, readScanner, clearScannerIfUnchanged, OPTICON_VID } from './opn.js';
 import { planImport, placeText, gridPoint } from './scanimport.js';
 import { readLabelPhoto, queueLabel, waitPrinted } from './label.js';
+import { printLabelHere } from './labelprint.js';
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -57,6 +58,13 @@ async function start() {
     requestPlacement: (label) => requestPlacement(label, { allowAllegro: true }),
   });
 
+  // iné rozloženie (napr. výdajňa s policami S1–S4) → prekresliť texty, filtre a mapu
+  let layoutQueued = false;
+  onLayoutChange(() => {
+    if (layoutQueued) return;
+    layoutQueued = true;
+    queueMicrotask(() => { layoutQueued = false; renderAll(); });
+  });
   await store.init();
   store.on('change', onDataChange);
   store.on('status', renderSync);
@@ -148,7 +156,7 @@ function bindStatic() {
   };
   photoBtn.addEventListener('click', () => setPhoto(photoBtn.getAttribute('aria-pressed') !== 'true'));
   state.initPhoto = () => setPhoto(localStorage.getItem('regal.showPhoto') !== '0');
-  $('[data-edit-zones]').addEventListener('click', () => { if (state.place) cancelPlacement(); startCalibration(state.calibGroup === 'A' ? 'table' : state.calibGroup); });
+  $('[data-edit-zones]').addEventListener('click', () => { if (state.place) cancelPlacement(); startCalibration(state.calibGroup && state.calibGroup !== 'A' ? state.calibGroup : AREA_KEYS.find((k) => hasArea(k)) || Object.keys(SHELF_GROUPS)[0]); });
 
   $$('.bottom-nav [data-nav]').forEach((b) => b.addEventListener('click', async () => {
     const a = b.dataset.nav;
@@ -171,7 +179,7 @@ function bindStatic() {
     if (a === 'settings') openSettings();
   }));
   $('[data-kpi="stock"]').addEventListener('click', () => { state.filter = 'all'; renderFilters(); renderList(); });
-  $('[data-kpi="floor"]').addEventListener('click', () => { showView('list'); state.filter = 'table'; renderFilters(); renderList(); });
+  $('[data-kpi="floor"]').addEventListener('click', () => { showView('list'); state.filter = hasArea('table') ? 'table' : 'front'; renderFilters(); renderList(); });
   loadTodayEvents();
   setInterval(loadTodayEvents, 60000);
 
@@ -274,7 +282,8 @@ function showView(v) {
 }
 
 // ---------------------------------------------------------------- Dnešný príjem
-const LOC_ORDER = [['shelf', 'Police'], ['table', 'Stôl'], ['front', 'Pred stolom'], ['allegro', 'Allegro']];
+/** Miesta v poradí (police, stôl, pred stolom, Allegro) – iba tie, ktoré výdajňa má. */
+const locOrder = () => ['shelf', ...AREA_KEYS.filter((k) => hasArea(k))].map((k) => [k, LOCATIONS[k].short]);
 function renderPrijem() {
   $('[data-page-title]').textContent = 'Dnešný príjem';
   const start = dayStart().getTime();
@@ -285,6 +294,7 @@ function renderPrijem() {
   for (const r of receipts) for (const n of r.data?.numbers || []) inReceipt.set(n, r);
   const hm = (t) => timeFmt.format(new Date(t));
   const sizeTxt = { s: 'malá', m: 'stredná', l: 'veľká' };
+  const LOC_ORDER = locOrder();
   const counts = Object.fromEntries(LOC_ORDER.map(([k]) => [k, placed.filter((p) => p.location === k).length]));
   const recHtml = receipts.length ? receipts.map((r) => {
     const nums = r.data?.numbers || [], miss = r.data?.missing || [], extra = r.data?.extra || [];
@@ -334,16 +344,16 @@ function renderNavod() {
   $('[data-page]').innerHTML = `
     <p class="nv-lead">Regál ukazuje, kde na výdajnom mieste leží ktorá zásielka. Zásielky sa ukladajú mobilom alebo skenerom, vydávajú sa na počítači cez Balíkovo (SPS) a Packetu s pomocou rozšírenia Regál v prehliadači.</p>
     <h3 class="pg-h">Príjem od kuriéra</h3>
-    ${step(1, 'Naskenuj a ulož zásielky', '<p>Na mobile <b>Skenovať a pridať</b> → naskenuj kód → ťukni na miesto na mape (polica, stôl, pred stolom). Pri stole a pred stolom vyber veľkosť <b>Malá / Stredná / Veľká</b>.</p><p>Ak má balík číslo na stole, Regál ho ukáže – napíš ho fixkou na balík. Väčšie množstvo naraz: skenerom a na počítači <b>Zo skenera</b>.</p>', 'phone')}
+    ${step(1, 'Naskenuj a ulož zásielky', `<p>Na mobile <b>Skenovať a pridať</b> → naskenuj kód → ťukni na miesto na mape (${esc(floorWords('polica'))}). Pri balíkoch mimo políc vyber veľkosť <b>Malá / Stredná / Veľká</b>.</p><p>Ak dostane balík číslo, Regál ho ukáže – napíš ho fixkou na balík. Väčšie množstvo naraz: skenerom a na počítači <b>Zo skenera</b>.</p>`, 'phone')}
     ${step(2, 'Potvrď príjem na Balíkove', '<p>Otvor <b>Príjem od kuriéra</b>. Rozšírenie samo zaškrtne zásielky, ktoré sú v Regáli, a ukáže, čo chýba (červená) alebo čo je navyše. Vyber kuriéra a klikni <b>Potvrdiť</b>.</p><p>Výsledok kontroly ostane uložený v menu <b>Dnešný príjem</b>.</p>', 'receipt')}
     <h3 class="pg-h">Výdaj zákazníkovi</h3>
     ${step(3, 'Zadaj heslo od zákazníka', '<p>Tmavé políčko <b>Heslo</b> je stále na Balíkove aj na Packete. Napíš heslo a stlač <b>Enter</b>: 6 znakov otvorí výdaj SPS, 5 znakov výdaj Packety.</p>', 'heslo')}
     ${step(4, 'Nájdi balík a vydaj', '<p>Regál ukáže, kde zásielka leží – miesto svieti na mape a zobrazí sa veľká karta. Pri dobierke vyber hotovosť. Ďalší <b>Enter</b> zásielku vydá a Regál ju sám odstráni z mapy.</p><p>Keď si zásielku vydal inak a v Regáli ostala, daj pri nej <b>Vydaná</b>.</p>', 'found')}
     <h3 class="pg-h">Ďalšie</h3>
     ${step(5, 'Hľadať zásielku', '<p>Napíš alebo naskenuj číslo do hľadania hore. Miesto sa zvýrazní a ukáže sa karta s miestom.</p>', 'search')}
-    ${step(6, 'Presunúť balík', '<p>Balík na stole alebo pred stolom <b>podrž</b> myšou či prstom a potiahni na nové miesto. Na police: v karte zásielky <b>Presunúť</b>.</p>', 'move')}
+    ${step(6, 'Presunúť balík', `<p>Balík ${esc(floorWords('na'))} <b>podrž</b> myšou či prstom a potiahni na nové miesto. Na police: v karte zásielky <b>Presunúť</b>.</p>`, 'move')}
     ${step(7, 'Podanie – zákazník posiela balík', '<p>Na mobile <b>Podanie</b> → naskenuj balík. Číslo sa samo vpíše na Balíkove do <b>Príjem od zákazníka</b>.</p>', 'submit')}
-    ${step(8, 'Kód sa nedá naskenovať', '<p>Na mobile ikona tlačiarne → <b>Odfotiť etiketu</b>. Regál prečíta číslo a na počítači sa vytlačí nový malý štítok s kódom (ak je pripojená tlačiareň štítkov a beží program na tlač).</p>', 'label')}
+    ${step(8, 'Kód sa nedá naskenovať', '<p>Ikona tlačiarne → <b>Odfotiť etiketu</b> alebo napíš číslo. Regál pripraví nový štítok s kódom: <b>Tlačiť tu</b> ho vytlačí cez okno tlače na akejkoľvek tlačiarni, <b>Poslať na počítač</b> ho vytlačí na počítači s oknom Regál – tlač štítkov. Štítky na police: Nastavenia → <b>Štítky políc na tlač</b>.</p>', 'label')}
     ${step(9, 'Denný prehľad a hotovosť', '<p>V menu <b>Denný prehľad</b>: príjmy, výdaje, podania a hotovosť z dobierok od posledného výberu. Keď si kuriér hotovosť vyberie, klikni <b>SPS vybralo</b> a zadaj sumu.</p>', 'day')}
     ${step(10, 'Keď niečo nejde', '<p>Pozri stav pri hľadaní – keď nie je zelený, klikni naň. Pomôže aj obnoviť stránku (F5). Bez internetu sa zmeny uložia a odošlú, keď sa pripojenie vráti.</p>', 'sync')}`;
 }
@@ -395,7 +405,10 @@ function renderDash() {
     .filter(([k]) => c[k]).map(([k, col]) => `<span style="flex:${c[k]};background:${col}" title="${esc(LOCATIONS[k].short)}: ${c[k]}"></span>`).join('');
   set('today', String(placed), 'v Regáli');
   set('delivered', today.delivered == null ? '–' : String(today.delivered), today.delivered == null ? '' : `SPS ${today.sps} · Packeta ${today.packeta}`);
-  set('floor', `${c.table || 0} · ${c.front || 0}`, `ďalšie č. ${store.nextSlot('table')} / ${store.nextSlot('front')}`);
+  const fl = ['table', 'front'].filter((k) => hasArea(k));
+  const flLabel = $('[data-floor-label]'); if (flLabel) flLabel.textContent = fl.map((k) => areaName(k).toUpperCase()).join(' · ');
+  $('[data-kpi="floor"]').hidden = !fl.length;
+  set('floor', fl.map((k) => c[k] || 0).join(' · '), store.slotsEnabled() ? `ďalšie č. ${fl.map((k) => store.nextSlot(k)).join(' / ')}` : 'zásielok');
   const rc = $('[data-rail-count]'); if (rc) rc.textContent = String(all.length);
   const rr = $('[data-rail-ret]'); if (rr) { const n = store.counts().ret; rr.hidden = !n; rr.textContent = String(n); }
   const rt = (k, v) => { const e = $(`[data-rt="${k}"]`); if (e) e.textContent = v; };
@@ -442,7 +455,7 @@ function planSlots(items) {
     if (!isFloor(it.location)) return { slot: null, keep: false };
     const ex = store.getParcel(it.number);
     const keep = Boolean(ex && ex.location === it.location);
-    const slot = keep ? (ex.slot ?? null) : store.getSlotMode() === 'now' ? store.nextSlot(it.location, it.number, taken[it.location]) : null;
+    const slot = !store.slotsEnabled() ? null : keep ? (ex.slot ?? null) : store.getSlotMode() === 'now' ? store.nextSlot(it.location, it.number, taken[it.location]) : null;
     if (slot) taken[it.location].push(slot);
     return { slot, keep, ex };
   });
@@ -472,12 +485,12 @@ function openNumbering() {
   const list = unnumbered();
   if (!d.open) d.showModal();
   if (!list.length) {
-    body.innerHTML = `<p>Na stole ani pred stolom nie je žiadny balík bez čísla.</p>
+    body.innerHTML = `<p>Na ploche (${esc(['table', 'front'].filter((k) => hasArea(k)).map((k) => areaName(k)).join(', '))}) nie je žiadny balík bez čísla.</p>
       <div class="actions"><button type="button" class="btn primary" data-nb-done>Zavrieť</button></div>`;
     $('[data-nb-done]', body).addEventListener('click', () => d.close());
     return;
   }
-  const label = (loc) => (loc === 'table' ? 'Stôl · čiernou' : 'Pred stolom · modrou');
+  const label = (loc) => `${LOCATIONS[loc].short} · ${loc === 'table' ? 'čiernou' : 'modrou'}`;
   list.sort((a, b) => isOldFloor(a) - isOldFloor(b));   // stabilné: nové hore, staršie dole
   const row = (p, i) => `
       <li><label class="si-check"><input type="checkbox" data-nb-on="${i}"${isOldFloor(p) ? '' : ' checked'}> <span class="si-slot ${p.location}" data-nb-slot="${i}"></span>
@@ -525,7 +538,7 @@ function openNumbering() {
 }
 
 function renderNumberingBtn() {
-  const n = unnumbered().filter((p) => !isOldFloor(p)).length;
+  const n = store.slotsEnabled() ? unnumbered().filter((p) => !isOldFloor(p)).length : 0;
   const b = $('#numbering-btn');
   b.hidden = !n;
   $('[data-nb-count]', b).textContent = n;
@@ -533,7 +546,8 @@ function renderNumberingBtn() {
 
 function renderFilters() {
   const c = store.counts();
-  const items = [['all', 'Všetky', c.all], ['table', 'Stôl', c.table], ['front', 'Pred stolom', c.front], ['shelf', 'Police', c.shelf], ['allegro', 'Allegro', c.allegro]];
+  const items = [['all', 'Všetky', c.all], ['table', LOCATIONS.table.short, c.table], ['front', LOCATIONS.front.short, c.front], ['shelf', 'Police', c.shelf], ['allegro', 'Allegro', c.allegro]]
+    .filter(([k, , n]) => !AREA_KEYS.includes(k) || hasArea(k) || n);
   if (c.ret || state.filter === 'return') items.push(['return', 'Na vrátenie', c.ret]);
   $('#filters').innerHTML = items.map(([k, label, n]) =>
     `<button type="button" data-filter="${k}"${k === 'return' ? ' class="f-return"' : ''} aria-pressed="${state.filter === k}">${label} <b>${n || 0}</b></button>`).join('');
@@ -685,9 +699,9 @@ function renderResult() {
     unverified: 'Neoverené – prihlás sa pre synchronizáciu',
   }[v.state] || '';
   const carrier = recognize(p.tracking_number, { strict: true }).carrier;
-  const big = p.location === 'shelf' ? p.sector : p.location === 'allegro' ? 'Allegro' : p.slot ? String(p.slot) : p.location === 'table' ? 'Stôl' : 'Pred stolom';
-  const where = p.location === 'shelf' ? 'Polica, sektor' : p.location === 'allegro' ? 'Fialová polica'
-    : p.slot ? `${p.location === 'table' ? 'Stôl · čierne' : 'Pred stolom · modré'} číslo na balíku` : p.location === 'table' ? 'Pracovný stôl' : 'Na zemi';
+  const big = p.location === 'shelf' ? p.sector : p.location === 'allegro' ? 'Allegro' : p.slot ? String(p.slot) : LOCATIONS[p.location]?.short || p.location;
+  const where = p.location === 'shelf' ? (SHELF_GROUPS[p.sector] === 1 ? 'Polica' : 'Polica, sektor') : p.location === 'allegro' ? 'Fialová polica'
+    : p.slot ? `${LOCATIONS[p.location]?.short || ''} · ${p.location === 'table' ? 'čierne' : 'modré'} číslo na balíku` : p.location === 'table' ? areaName('table', 'place') : isCustomArea('front') || !hasArea('table') ? areaName('front', 'place') : 'Na zemi';
   const movable = p.location === 'table' || p.location === 'front';
   box.innerHTML = `
     <button type="button" class="icon-btn result-close" data-res-close aria-label="Zavrieť">✕</button>
@@ -782,6 +796,19 @@ async function movePrompt(p) {
 }
 
 // ======================================================================= výber miesta na mape
+/** Plochy mimo políc slovami: floorWords('polica') → „polica, stôl, pred stolom“, floorWords('na') → „na stole alebo pred stolom“. */
+function floorWords(mode) {
+  const fl = ['table', 'front'].filter((k) => hasArea(k)).map((k) => areaName(k).toLowerCase());
+  if (mode === 'polica') return ['polica', ...fl].join(', ');
+  const list = fl.map((n) => (n === 'stôl' ? 'na stole' : n));
+  return list.length > 1 ? `${list.slice(0, -1).join(', ')} alebo ${list[list.length - 1]}` : list[0] || 'na ploche';
+}
+/** „na policu, stôl alebo pred stôl“ – podľa plôch, ktoré má výdajňa. */
+function placeChoices() {
+  const parts = ['na policu', ...['table', 'front'].filter((k) => hasArea(k)).map((k) => areaName(k, 'btn').toLowerCase().replace(/^na /, ''))];
+  return parts.length > 1 ? `${parts.slice(0, -1).join(', ')} alebo ${parts[parts.length - 1]}` : parts[0];
+}
+
 function requestPlacement(label, { allowAllegro = false } = {}) {
   if (state.place) state.place.resolve(null);
   if (state.quick) closeQuickBar();
@@ -790,7 +817,7 @@ function requestPlacement(label, { allowAllegro = false } = {}) {
     map.setMode('place');
     $('#place-bar').hidden = false;
     $('#place-bar').dataset.kind = '';
-    $('[data-place-text]').innerHTML = `Ťukni na miesto zásielky <b>${esc(formatNumber(label))}</b> – na policu, stôl alebo pred stôl.`;
+    $('[data-place-text]').innerHTML = `Ťukni na miesto zásielky <b>${esc(formatNumber(label))}</b> – ${esc(placeChoices())}.`;
     $('[data-place-confirm]').disabled = true;
     renderAll();
     map.fit();      // celé pracovisko na očiach – výber miesta jedným ťuknutím
@@ -804,7 +831,7 @@ function onPlaceTap(pt) {
   const bar = $('#place-bar');
   if (!loc) {
     bar.dataset.kind = 'warn';
-    $('[data-place-text]').textContent = 'Toto miesto nie je v žiadnej zóne. Ťukni na policu, stôl alebo priestor pred stolom.';
+    $('[data-place-text]').textContent = `Toto miesto nie je v žiadnej zóne. Ťukni ${placeChoices()}.`;
     return;
   }
   if (loc.location === 'allegro' && !state.place.allowAllegro) {
@@ -1000,7 +1027,7 @@ function closeQuickBar() {
 function onQuickTap(pt) {
   const loc = locate(pt, store.getZones());
   const sub = $('[data-qb-sub]');
-  if (!loc) { sub.textContent = 'Mimo zón – ťukni na policu, stôl alebo priestor pred stolom.'; sub.dataset.kind = 'warn'; return; }
+  if (!loc) { sub.textContent = `Mimo zón – ťukni ${placeChoices()}.`; sub.dataset.kind = 'warn'; return; }
   sub.dataset.kind = '';
   quickSave({ location: loc.location, sector: loc.sector, x: loc.point[0], y: loc.point[1] });
 }
@@ -1147,7 +1174,7 @@ function bindLogin() {
   const f = $('#login-form');
   const go = async (mode) => {
     const email = f.email.value.trim(), password = f.password.value;
-    if (!email || password.length < 6) { setMsg($('[data-login-msg]'), 'Zadaj e-mail a heslo (aspoň 6 znakov).', 'error'); return; }
+    if (!email || password.length < 6) { setMsg($('[data-login-msg]'), 'Zadaj meno alebo e-mail a heslo (aspoň 6 znakov).', 'error'); return; }
     setMsg($('[data-login-msg]'), mode === 'in' ? 'Prihlasujem…' : 'Vytváram účet…');
     try {
       if (mode === 'in') await auth.signIn(email, password);
@@ -1199,7 +1226,7 @@ async function openSettings() {
   box.innerHTML = `
     <section class="set-sec">
       <h3>Účet</h3>
-      ${user ? `<p>Prihlásený ako <b>${esc(user.email)}</b>.</p>
+      ${user ? `<p>Prihlásený ako <b>${esc(auth.displayLogin(user.email))}</b>.</p>
         <div class="set-row"><button type="button" class="btn" data-s="logout">Odhlásiť sa</button></div>`
       : `<p>Nie si prihlásený – zásielky sa ukladajú iba v tomto zariadení a odošlú sa po prihlásení.</p>
         <div class="set-row"><button type="button" class="btn primary" data-s="login">Prihlásiť sa</button></div>`}
@@ -1229,8 +1256,14 @@ async function openSettings() {
     </section>
     <section class="set-sec">
       <h3>Štítok pre zásielku</h3>
-      <p>Keď kód zásielky nejde naskenovať: na mobile ťukni hore na ikonu tlačiarne a odfoť etiketu. Na počítači ho vytlačí program <b>Regál – tlač štítkov</b> (ikona tlačiarne pri hodinách, Brother QL-700, štítok 62 × 20 mm).</p>
+      <p>Keď kód zásielky nejde naskenovať: ťukni hore na ikonu tlačiarne a odfoť etiketu alebo napíš číslo. Štítok vytlačíš <b>priamo tu</b> (okno tlače, akákoľvek tlačiareň), alebo ho z mobilu <b>pošleš na počítač</b>, kde je otvorené okno Regál – tlač štítkov.</p>
     </section>
+    ${['table', 'front'].some((k) => hasArea(k)) ? `<section class="set-sec">
+      <h3>Čísla na balíkoch</h3>
+      <p>Balík ${esc(floorWords('na'))} dostane poradové číslo (1, 2, 3…), ktoré sa napíše fixkou na balík – ľahšie sa nájde medzi veľkými balíkmi.
+      Teraz: <b>${store.slotsEnabled() ? 'zapnuté' : 'vypnuté'}</b>. Platí pre celý účet (mobil aj počítač).</p>
+      <div class="set-row"><button type="button" class="btn" data-s="slots-toggle">${store.slotsEnabled() ? 'Vypnúť čísla' : 'Zapnúť čísla'}</button></div>
+    </section>` : ''}
     <section class="set-sec">
       <h3>Denný prehľad</h3>
       <p>Čo prišlo od kuriérov, čo si vydal (aj hotovosť z dobierok) a čo sa podalo – po dňoch. Zapisuje ho rozšírenie Regál na počítači.</p>
@@ -1278,7 +1311,7 @@ async function openSettings() {
   $$('input[name="slotmode"]', box).forEach((r) => r.addEventListener('change', () => {
     store.setSlotMode(r.value);
     localStorage.setItem(SLOT_MODE_KEY, r.value);
-    toast(r.value === 'now' ? 'Čísla sa budú prideľovať hneď pri ukladaní.' : 'Čísla pridelíš naraz tlačidlom „Očíslovať stôl“.');
+    toast(r.value === 'now' ? 'Čísla sa budú prideľovať hneď pri ukladaní.' : 'Čísla pridelíš naraz tlačidlom „Očíslovať“.');
   }));
   box.onclick = async (e) => {
     const b = e.target.closest('button');
@@ -1301,6 +1334,12 @@ async function openSettings() {
     if (a === 'prehlad') { d.close(); showView('prehlad'); }
     if (a === 'prijem' || a === 'navod') { d.close(); showView(a); }
     if (a === 'numbering') { d.close(); openNumbering(); }
+    if (a === 'slots-toggle') {
+      const on = !store.slotsEnabled();
+      await store.setWorkspaceZones({ ...store.getZones(), slots: on });
+      toast(on ? 'Čísla sú zapnuté – nové balíky mimo políc dostanú číslo.' : 'Čísla sú vypnuté – balíky mimo políc budú bez čísla.');
+      renderAll(); openSettings();
+    }
     if (a === 'export') exportBackup();
     if (a === 'fmt-add') {
       const name = $('[data-fmt-name]', box).value.trim(), pattern = $('[data-fmt-pattern]', box).value.trim();
@@ -1398,14 +1437,15 @@ function startCalibration(active = 'A') {
 }
 
 function renderCalibBar() {
-  const names = ['table', 'front', 'allegro', ...Object.keys(SHELF_GROUPS)];
-  const label = (n) => SHELF_GROUPS[n] ? n : n === 'table' ? 'Stôl' : n === 'front' ? 'Pred stolom' : 'Allegro';
+  const cal = map.getCalibration()?.groups || {};
+  const names = [...AREA_KEYS.filter((k) => cal[k]), ...Object.keys(SHELF_GROUPS).filter((k) => cal[k])];
+  const label = (n) => SHELF_GROUPS[n] ? n : LOCATIONS[n]?.short || n;
   $('[data-calib-groups]').innerHTML = names.map((n) => `<button type="button" data-g="${n}" aria-pressed="${state.calibGroup === n}">${label(n)}</button>`).join('');
   $$('[data-calib-groups] button').forEach((b) => b.addEventListener('click', () => { state.calibGroup = b.dataset.g; map.setActiveGroup(b.dataset.g); renderCalibBar(); }));
   const isShelf = Boolean(SHELF_GROUPS[state.calibGroup]);
   $('#calib-bar .ab-text').innerHTML = isShelf
     ? `<b>Polica ${state.calibGroup}</b> · potiahni rohy na kraje police, celú policu posunieš potiahnutím jej stredu.`
-    : `<b>${{ table: 'Stôl', front: 'Pred stolom', allegro: 'Allegro' }[state.calibGroup]}</b> · potiahni stred na presun, rohy a biele úchyty na okrajoch zónu natiahnu.`;
+    : `<b>${esc(LOCATIONS[state.calibGroup]?.short || state.calibGroup)}</b> · potiahni stred na presun, rohy a biele úchyty na okrajoch zónu natiahnu.`;
   const g = map.getCalibration()?.groups[state.calibGroup];
   const dirBtn = $('[data-calib-dir]'), revBtn = $('[data-calib-reverse]');
   dirBtn.hidden = revBtn.hidden = !isShelf;
@@ -1426,8 +1466,9 @@ function bindCalibBar() {
     g.reverse = !g.reverse; map.render(); renderCalibBar();
   });
   $('[data-calib-reset]').addEventListener('click', () => {
-    if (!confirm('Vrátiť všetky zóny na predvolené rozloženie?')) return;
-    map.setMode('calibrate', { zones: defaultZones(), active: state.calibGroup });
+    const custom = store.getZones().shelves;
+    if (!confirm(custom ? 'Vrátiť zóny na posledné uložené rozloženie?' : 'Vrátiť všetky zóny na predvolené rozloženie?')) return;
+    map.setMode('calibrate', { zones: custom ? store.getZones() : defaultZones(), active: state.calibGroup });
     renderCalibBar();
   });
   $('[data-calib-cancel]').addEventListener('click', endCalibration);
@@ -1447,7 +1488,7 @@ function bindCalibBar() {
       moved++;
     }
     endCalibration();
-    toast(moved ? `Zóny sú uložené. Zásielky na stole a pred stolom (${moved}) sa posunuli so zónou.` : 'Zóny sú uložené.');
+    toast(moved ? `Zóny sú uložené. Zásielky mimo políc (${moved}) sa posunuli so zónou.` : 'Zóny sú uložené.');
   });
 }
 
@@ -1510,15 +1551,33 @@ async function sendSubmit(number) {
 // ======================================================================= štítok pre zásielku (kód nejde naskenovať)
 // Odfotíš etiketu → Regál prečíta číslo → na počítači sa v okne „Regál – tlač štítkov“ sám vytlačí nový štítok.
 let labelRun = 0;
+// Kam tlačiť štítok: 'here' = okno tlače na tomto zariadení (akákoľvek tlačiareň), 'pc' = počítač s oknom „Regál – tlač štítkov“.
+const LABEL_TARGET_KEY = 'regal.labelTarget';
+function labelTarget() {
+  try { const v = localStorage.getItem(LABEL_TARGET_KEY); if (v === 'here' || v === 'pc') return v; } catch { /* nevadí */ }
+  return matchMedia('(pointer: fine)').matches ? 'here' : 'pc';   // počítač → tlač tu, mobil → na počítač
+}
 function labelStart(msg = '', kind = '') {
   const body = $('[data-label-body]');
+  const target = labelTarget();
   body.innerHTML = `${msg ? `<p class="label-msg ${kind}" role="status">${msg}</p>` : ''}
-    <p class="hint">Keď sa kód zásielky nedá naskenovať: odfoť etiketu (zblízka, aby bolo vidno kód aj číslo pod ním). Na počítači sa sám vytlačí nový štítok – nalep ho vedľa pôvodného.</p>
+    <div class="segmented small label-target" role="radiogroup" aria-label="Kde tlačiť štítok">
+      <label><input type="radio" name="label-target" value="here"${target === 'here' ? ' checked' : ''}><span>Tlačiť tu</span></label>
+      <label><input type="radio" name="label-target" value="pc"${target === 'pc' ? ' checked' : ''}><span>Poslať na počítač</span></label>
+    </div>
+    <p class="hint">${target === 'here'
+      ? 'Štítok sa vytlačí cez okno tlače na tomto zariadení – vyber svoju tlačiareň (štítková 62 mm alebo bežná, mierka 100 %).'
+      : 'Štítok sa vytlačí na počítači, kde je otvorené okno <b>Regál – tlač štítkov</b>.'}
+      Keď sa kód zásielky nedá naskenovať: odfoť etiketu (zblízka, aby bolo vidno kód aj číslo pod ním) a nový štítok nalep vedľa pôvodného.</p>
     <label class="btn primary big file-btn label-shot">Odfotiť etiketu<input type="file" accept="image/*" capture="environment" data-label-file></label>
     <details class="label-manual"><summary>Napísať číslo ručne</summary>
       <form data-label-manual novalidate><input name="n" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Číslo zásielky" enterkeyhint="go">
       <button type="submit" class="btn">Vytlačiť</button></form></details>`;
   $('[data-label-file]', body).addEventListener('change', (e) => { const f = e.target.files?.[0]; if (f) labelFromPhoto(f); });
+  $$('[name=label-target]', body).forEach((r) => r.addEventListener('change', () => {
+    try { localStorage.setItem(LABEL_TARGET_KEY, r.value); } catch { /* nevadí */ }
+    labelStart();
+  }));
   $('[data-label-manual]', body).addEventListener('submit', (e) => {
     e.preventDefault();
     const rec = recognize(e.target.n.value, { strict: false });
@@ -1566,6 +1625,12 @@ async function labelFromPhoto(file) {
   });
 }
 async function labelPrint(number, source) {
+  if (labelTarget() === 'here') {
+    ++labelRun;
+    await printLabelHere(number, formatNumber(number));
+    labelStart(`✓ Štítok <b>${esc(formatNumber(number))}</b> je poslaný do tlače – nalep ho vedľa pôvodného.`, 'ok');
+    return;
+  }
   const run = ++labelRun;
   const body = $('[data-label-body]');
   body.innerHTML = `<p class="label-msg busy" role="status">Posielam na tlač <b>${esc(formatNumber(number))}</b>…</p>`;
@@ -1671,7 +1736,7 @@ function siRenderPlan() {
   const statusText = (it, i) => (it.status === 'new' ? 'nová' : it.status === 'move' ? `presun z: ${it.from}` : 'už tam je')
     + (slots[i].slot ? ` · ${slots[i].keep ? '' : 'napíš '}č. ${slots[i].slot}` : '');
   const typeSel = () => '';   // zo skenera sa ukladá vždy ako krabica
-  const placeOptions = [['', 'Neukladať'], ...SHELF_ORDER.map((s) => [`shelf:${s}`, `Polica ${s}`]), ['table:', 'Pracovný stôl'], ['front:', 'Pred stolom'], ['allegro:', 'Allegro polica']];
+  const placeOptions = [['', 'Neukladať'], ...sectorList().map((s) => [`shelf:${s}`, `Polica ${s}`]), ...AREA_KEYS.filter((k) => hasArea(k)).map((k) => [`${k}:`, areaName(k, 'place')])];
   const toSave = p.items.length;
   body.innerHTML = `
     <p class="si-summary"><b>${toSave}</b> ${toSave === 1 ? 'zásielka' : toSave < 5 ? 'zásielky' : 'zásielok'} na uloženie
@@ -1720,7 +1785,6 @@ function siRenderPlan() {
   $('[data-si-save]', body).addEventListener('click', () => siSave());
 }
 
-const SHELF_ORDER = Object.entries(SHELF_GROUPS).flatMap(([g, n]) => Array.from({ length: n }, (_, i) => `${g}${i + 1}`));
 
 async function siSave() {
   const body = siBody();
@@ -1780,7 +1844,7 @@ async function siSave() {
   const writeHtml = toWrite.length ? `<div class="si-write"><b>Napíš fixkou na balíky:</b><ul>${toWrite.map((w) => `<li>${slotBadge(w.location, w.slot)}<span class="mono">${codeHtml(w.number)}</span><span class="si-st">${w.location === 'table' ? 'stôl · čiernou' : 'pred stolom · modrou'}</span></li>`).join('')}</ul></div>` : '';
   const finish = (html) => {
     const todo = !writeHtml && unnumbered().filter((p) => !isOldFloor(p)).length;
-    body.innerHTML = `${html}${writeHtml}${todo ? `<p class="si-todo">Na stole a pred stolom je ${todo} ${todo === 1 ? 'balík' : todo < 5 ? 'balíky' : 'balíkov'} bez čísla.</p>` : ''}<div class="actions">${todo ? '<button type="button" class="btn" data-si-number>Očíslovať stôl</button>' : ''}<button type="button" class="btn primary" data-close-si>Hotovo</button></div>`;
+    body.innerHTML = `${html}${writeHtml}${todo ? `<p class="si-todo">Mimo políc (${esc(floorWords('na'))}) je ${todo} ${todo === 1 ? 'balík' : todo < 5 ? 'balíky' : 'balíkov'} bez čísla.</p>` : ''}<div class="actions">${todo ? '<button type="button" class="btn" data-si-number>Očíslovať stôl</button>' : ''}<button type="button" class="btn primary" data-close-si>Hotovo</button></div>`;
     $('[data-close-si]', body).addEventListener('click', () => $('#scanimport-dialog').close());
     $('[data-si-number]', body)?.addEventListener('click', () => { $('#scanimport-dialog').close(); openNumbering(); });
   };

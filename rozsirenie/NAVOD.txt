@@ -76,7 +76,7 @@ Inštalácia (raz, cca 2 minúty)
   5. Klikni na ikonu skladačky vpravo hore a pri „Regál“ zapni „Zobraziť na paneli s nástrojmi“ (oko).
 
 Nastavenie (raz)
-  1. Klikni na ikonu Regál → prihlás sa tým istým e-mailom a heslom ako v aplikácii Regál.
+  1. Klikni na ikonu Regál → prihlás sa tým istým menom (napr. Tulák) alebo e-mailom a heslom ako v aplikácii Regál.
   2. Na Balíkove (ps.sps-sro.sk) je rozšírenie zapnuté automaticky – nič netreba zapínať.
      Iné stránky rozšírenie nečíta.
 

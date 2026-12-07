@@ -89,7 +89,7 @@ async function authFetch(path, body) {
 
 function translate(msg, code) {
   const m = `${msg} ${code}`.toLowerCase();
-  if (m.includes('invalid login') || m.includes('invalid_credentials')) return 'Nesprávny e-mail alebo heslo.';
+  if (m.includes('invalid login') || m.includes('invalid_credentials')) return 'Nesprávne meno / e-mail alebo heslo.';
   if (m.includes('email not confirmed') || m.includes('email_not_confirmed')) return 'E-mail ešte nie je potvrdený – otvor odkaz z e-mailu.';
   if (m.includes('already registered') || m.includes('user_already_exists')) return 'Účet s týmto e-mailom už existuje – prihlás sa.';
   if (m.includes('password') && m.includes('6')) return 'Heslo musí mať aspoň 6 znakov.';
@@ -101,13 +101,30 @@ export function getSession() { return session; }
 export function getUser() { return session?.user || null; }
 export function onSessionChange(fn) { listeners.add(fn); return () => listeners.delete(fn); }
 
+// Účty bez e-mailu (napr. výdajňa „Tulák“): meno sa prevedie na internú adresu, ktorá sa nikam neposiela.
+export const NAME_DOMAIN = 'regal.invalid';
+/** „Tulák“ → tulak@regal.invalid; e-mail ostáva e-mailom. */
+export function loginEmail(input) {
+  const v = String(input || '').trim();
+  if (v.includes('@')) return v.toLowerCase();
+  const slug = v.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+  return slug ? `${slug}@${NAME_DOMAIN}` : '';
+}
+/** Na zobrazenie: tulak@regal.invalid → tulak */
+export function displayLogin(email) {
+  const e = String(email || '');
+  return e.endsWith(`@${NAME_DOMAIN}`) ? e.slice(0, -NAME_DOMAIN.length - 1) : e;
+}
+
 export async function signIn(email, password) {
+  email = loginEmail(email);
   const data = await authFetch('token?grant_type=password', { email, password });
   persist(toSession(data));
   return session;
 }
 
 export async function signUp(email, password) {
+  if (!String(email || '').includes('@')) throw new AuthError('Nový účet sa zakladá e-mailom. Účet s menom (napr. pre výdajňu) ti pripraví správca Regálu.', 'rejected', 400);
   const data = await authFetch('signup', { email, password });
   if (data.access_token) { persist(toSession(data)); return { session, needsConfirmation: false }; }
   return { session: null, needsConfirmation: true };

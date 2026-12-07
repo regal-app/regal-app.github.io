@@ -7,7 +7,7 @@ async function refresh() {
   const st = await send({ type: 'status' });
   $('#login').hidden = Boolean(st.email);
   $('#account').hidden = !st.email;
-  $('#email').textContent = st.email || '';
+  $('#email').textContent = String(st.email || '').replace(/@regal\.invalid$/, '');
   $('#sites').innerHTML = st.sites?.length ? st.sites.map((s) => `<li>${s.replace(/^https?:\/\//, '')}</li>`).join('') : '<li>žiadne</li>';
   [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
   try { origin = new URL(tab.url).origin; } catch { origin = null; }

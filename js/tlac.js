@@ -2,7 +2,7 @@
 // Bez okna tlače tlačí, keď je okno spustené cez odkaz „Regál – tlač štítkov“ (Edge s --kiosk-printing, vlastný profil).
 import { request as apiRequest } from './api.js';
 import { getSession, signIn, onSessionChange } from './auth.js';
-import { code128Widths, code128Svg } from './code128.js';
+import { labelHtml } from './labelprint.js';
 import { formatNumber } from './tracking.js';
 
 const POLL_MS = 2000;
@@ -14,12 +14,7 @@ const hm = (t) => new Date(t).toLocaleTimeString('sk-SK', { hour: '2-digit', min
 let recent = [];                  // posledné vytlačené v tomto okne
 let busy = false, lastOk = 0, lastErr = '';
 
-/** Štítok: čiarový kód Code 128 (modul 3 alebo 2 body tlačiarne 300 dpi – podľa dĺžky čísla) + číslo. */
-export function labelHtml(code, caption) {
-  const modules = code128Widths(code).reduce((a, b) => a + b, 0) + 20;
-  const module = modules * 0.254 <= 56 ? 0.254 : 0.1693;
-  return `<div class="lbl">${code128Svg(code, { module, height: 14, quiet: 10 })}<div class="num">${esc(caption)}</div></div>`;
-}
+export { labelHtml };
 const frame = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
 async function printLabel(code, caption) {
   area.innerHTML = labelHtml(code, caption);
@@ -35,7 +30,7 @@ function stateHtml() {
 function render() {
   if (!getSession()) {
     main.innerHTML = `<div class="card"><h2>Prihlásenie do Regálu</h2>
-      <form data-login><input name="email" type="email" autocomplete="username" placeholder="E-mail" required>
+      <form data-login><input name="email" type="text" autocomplete="username" autocapitalize="none" placeholder="Meno alebo e-mail" required>
       <input name="password" type="password" autocomplete="current-password" placeholder="Heslo" required>
       <p class="err" data-err></p><button class="btn primary" type="submit">Prihlásiť sa</button></form>
       <p class="note">Prihlás sa rovnakým účtom ako v Regáli na mobile. Stačí raz – okno si to zapamätá.</p></div>`;

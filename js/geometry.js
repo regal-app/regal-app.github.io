@@ -1,6 +1,6 @@
 // Geometria mapy. Všetky súradnice sú v rozsahu 0..1 voči fotke (alebo schéme),
 // preto nezávisia od veľkosti obrazovky ani od zoomu.
-import { SHELF_GROUPS } from './config.js';
+import { SHELF_GROUPS, sectorName, areaName } from './config.js';
 
 const rect = (x0, y0, x1, y1) => [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
 
@@ -23,7 +23,12 @@ export function defaultZones() {
   };
 }
 
-export const AREA_LABELS = { allegro: 'Allegro polica', table: 'Pracovný stôl', front: 'Pred stolom' };
+// názvy plôch podľa rozloženia účtu (napr. „Pri dverách“ namiesto „Pred stolom“)
+export const AREA_LABELS = {
+  get allegro() { return areaName('allegro', 'place'); },
+  get table() { return areaName('table', 'place'); },
+  get front() { return areaName('front', 'place'); },
+};
 
 function lerp(a, b, u) { return [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u]; }
 
@@ -45,7 +50,7 @@ export function groupSectors(name, g) {
       ? [quadPoint(g.quad, 0, a), quadPoint(g.quad, 1, a), quadPoint(g.quad, 1, b), quadPoint(g.quad, 0, b)]
       : [quadPoint(g.quad, a, 0), quadPoint(g.quad, b, 0), quadPoint(g.quad, b, 1), quadPoint(g.quad, a, 1)];
     const idx = g.reverse ? n - i : i + 1;
-    out.push({ sector: `${name}${idx}`, group: name, poly: g.tile ? tileRect(poly, g.tile) : g.box ? bboxRect(poly) : poly });
+    out.push({ sector: sectorName(name, idx, n), group: name, poly: g.tile ? tileRect(poly, g.tile) : g.box ? bboxRect(poly) : poly });
   }
   return out;
 }

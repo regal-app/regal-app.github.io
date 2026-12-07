@@ -1,18 +1,20 @@
 // Spracovanie kódov zo skenera v poradí, ako boli naskenované:
 // štítok police (REGAL-A1, REGAL-STOL, …) nastaví miesto, nasledujúce zásielky sa uložia tam.
 import { recognize } from './tracking.js';
-import { SECTORS } from './config.js';
+import { sectorList, hasArea, areaName } from './config.js';
 import { quadPoint } from './geometry.js';
 
 export const LABEL_PREFIX = 'REGAL-';
 
-/** Štítky na tlač: kód v čiarovom kóde a nápis. */
-export const LABELS = [
-  ...SECTORS.map((s) => ({ key: s, code: `${LABEL_PREFIX}${s}`, title: s, location: 'shelf', sector: s })),
-  { key: 'STOL', code: `${LABEL_PREFIX}STOL`, title: 'STÔL', location: 'table', sector: null },
-  { key: 'PRED', code: `${LABEL_PREFIX}PRED`, title: 'PRED STOLOM', location: 'front', sector: null },
-  { key: 'ALLEGRO', code: `${LABEL_PREFIX}ALLEGRO`, title: 'ALLEGRO', location: 'allegro', sector: null },
-];
+/** Štítky na tlač podľa rozloženia účtu: kód v čiarovom kóde a nápis. Kódy plôch ostávajú rovnaké (STOL, PRED, ALLEGRO). */
+export function shelfLabels() {
+  return [
+    ...sectorList().map((s) => ({ key: s, code: `${LABEL_PREFIX}${s}`, title: s, location: 'shelf', sector: s })),
+    ...(hasArea('table') ? [{ key: 'STOL', code: `${LABEL_PREFIX}STOL`, title: areaName('table').toUpperCase(), location: 'table', sector: null }] : []),
+    ...(hasArea('front') ? [{ key: 'PRED', code: `${LABEL_PREFIX}PRED`, title: areaName('front').toUpperCase(), location: 'front', sector: null }] : []),
+    ...(hasArea('allegro') ? [{ key: 'ALLEGRO', code: `${LABEL_PREFIX}ALLEGRO`, title: 'ALLEGRO', location: 'allegro', sector: null }] : []),
+  ];
+}
 
 const ALIASES = { PREDSTOLOM: 'PRED', 'PRED-STOLOM': 'PRED', STÔL: 'STOL', ALEGRO: 'ALLEGRO' };
 
@@ -22,7 +24,7 @@ export function parseLabel(raw) {
   if (!c.startsWith(LABEL_PREFIX)) return null;
   let key = c.slice(LABEL_PREFIX.length);
   key = ALIASES[key] || key;
-  const l = LABELS.find((x) => x.key === key);
+  const l = shelfLabels().find((x) => x.key === key);
   return l ? { location: l.location, sector: l.sector, title: l.title, key: l.key } : { unknown: true, code: c };
 }
 
@@ -31,7 +33,7 @@ export const isPacketa = (n) => /^Z\d{10}$/.test(n);
 export function placeText(p) {
   if (!p) return 'bez miesta';
   if (p.location === 'shelf') return `Polica ${p.sector}`;
-  return { table: 'Pracovný stôl', front: 'Pred stolom', allegro: 'Allegro polica' }[p.location] || p.location;
+  return ['table', 'front', 'allegro'].includes(p.location) ? areaName(p.location, 'place') : p.location;
 }
 
 /**

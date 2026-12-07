@@ -14,7 +14,7 @@
   const STEP_MS = 160;                                         // čakanie po posunutí zoznamu
   const COURIER_KEY = /courier|kurier|kuri[eé]r|driver|vodic/i;
   let names = {};                                              // číslo kuriéra → meno, ktoré si zadal (len v tomto počítači)
-  let noneName = 'JUDINY';                                     // kto nosí zásielky bez skenu (kuriér v údajoch nie je)
+  let noneName = '';                                           // kto nosí zásielky bez skenu (kuriér v údajoch nie je) – nastaví si výdajňa
   let namesLoaded = false, learned = {};                       // mená zistené skôr, než sa načítali uložené
   chrome.storage.local.get(['courierNames', 'noCourierName']).then((r) => {
     names = { ...(r.courierNames || {}), ...learned };
@@ -259,8 +259,15 @@
   let regBusy = false, regKey = '', sweptAll = false;
   const autoDone = new Set();  // čo už rozšírenie samo zaškrtlo (keď to odškrtneš, znova to nezaškrtne)
   const sinceIso = () => { const d = new Date(); d.setHours(0, 0, 0, 0); return new Date(Math.max(d.getTime(), Date.now() - 4 * 3600e3)).toISOString(); };
-  const placeText = (r) => (!r ? '' : r.location === 'shelf' ? (r.sector || 'polica') : r.location === 'table' ? `Stôl${r.slot ? ` č. ${r.slot}` : ''}`
-    : r.location === 'front' ? `Pred stolom${r.slot ? ` č. ${r.slot}` : ''}` : r.location === 'allegro' ? 'Allegro' : r.location);
+  // názvy plôch podľa rozloženia účtu (napr. „Pri dverách“ namiesto „Pred stolom“)
+  let areaNames = { table: 'Stôl', front: 'Pred stolom', allegro: 'Allegro' };
+  chrome.runtime.sendMessage({ type: 'zones' }, (r) => {
+    void chrome.runtime.lastError;
+    const a = r?.zones?.areas;
+    if (a && typeof a === 'object') for (const k of Object.keys(areaNames)) if (typeof a[k] === 'string' && a[k].trim()) areaNames[k] = a[k].trim();
+  });
+  const placeText = (r) => (!r ? '' : r.location === 'shelf' ? (r.sector || 'polica')
+    : r.location in areaNames ? `${areaNames[r.location]}${r.slot ? ` č. ${r.slot}` : ''}` : r.location);
   async function refreshRegal(force = false) {
     if (regBusy || busy || !known.size) return;
     const numbers = [...known.keys()].sort();
@@ -520,7 +527,7 @@
     if (a.field && a.courierOf.size) {
       const unnamed = [...a.courierOf.values()].some((c) => !c.named);
       head = `<div class="note ok">Kuriér je v údajoch Balíkova ✓ – riadky sú farebne označené.</div>${noneNote}
-        ${unnamed ? '<div class="note">Pri čísle kuriéra klikni <b>pomenovať</b> a napíš meno (napr. JUDINY) – zapamätá sa. Alebo klikni Prijať → Zrušiť, rozšírenie si mená skúsi zistiť zo zoznamu kuriérov.</div>' : ''}`;
+        ${unnamed ? '<div class="note">Pri čísle kuriéra klikni <b>pomenovať</b> a napíš jeho meno alebo kód – zapamätá sa. Alebo klikni Prijať → Zrušiť, rozšírenie si mená skúsi zistiť zo zoznamu kuriérov.</div>' : ''}`;
     } else if (fromServer) {
       head = noneNote;
     } else {
@@ -537,7 +544,7 @@
     });
     body.querySelectorAll('[data-name]').forEach((b) => b.addEventListener('click', () => {
       const id = b.dataset.name;
-      const v = prompt(`Ako sa volá kuriér č. ${id}? (napr. JUDINY, JANGAM, KURTN7)`, names[id] || '');
+      const v = prompt(`Ako sa volá kuriér č. ${id}? (meno alebo kód, napr. z Balíkova)`, names[id] || '');
       if (v == null) return;
       const n = v.trim().toUpperCase().slice(0, 20);
       if (n) names[id] = n; else delete names[id];

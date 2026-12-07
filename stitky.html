@@ -22,6 +22,7 @@
   .label .bc { margin-top: 1mm; display: block; }
   .label .c { font-size: 2.6mm; letter-spacing: .08em; margin-top: .4mm; }
   .label.off { opacity: .25; }
+  .who { color: #4B5670; }
   @media print {
     .bar, .help { display: none !important; }
     body { background: #fff; }
@@ -39,33 +40,60 @@
     <b>Regál · štítky políc</b>
     <label>Tlačiareň
       <select id="mode">
-        <option value="ql">Brother QL-700 (62 mm páska)</option>
-        <option value="a4">Bežná tlačiareň (A4, vystrihnúť)</option>
+        <option value="ql">Štítková tlačiareň, páska 62 mm (napr. Brother QL)</option>
+        <option value="a4">Bežná tlačiareň (A4, vystrihnúť a nalepiť)</option>
       </select>
     </label>
     <button type="button" id="print">Tlačiť</button>
   </div>
   <div class="help">
-    <p><b>Ako tlačiť na Brother QL-700:</b> klikni <b>Tlačiť</b>, vyber tlačiareň <b>Brother QL-700</b>, papier <b>62 mm</b> (napr. 62mm x 100mm), okraje <b>Žiadne</b> a vytlač. Štítky vyjdu za sebou na páske, medzi nimi je čiarkovaná čiara na strihanie. Kliknutím na štítok ho z tlače vynecháš.</p>
+    <p id="who" class="who"></p>
+    <p><b>Bežná tlačiareň:</b> vyber hore <b>Bežná tlačiareň (A4)</b>, klikni <b>Tlačiť</b> a v okne tlače nastav mierku <b>100 %</b> (nie „Prispôsobiť“). Štítky vystrihni a nalep, prípadne prelep priesvitnou páskou.</p>
+    <p><b>Štítková tlačiareň s páskou 62 mm (napr. Brother QL):</b> klikni <b>Tlačiť</b>, vyber svoju tlačiareň, papier <b>62 mm</b>, okraje <b>Žiadne</b>. Štítky vyjdu za sebou, medzi nimi je čiarkovaná čiara na strihanie.</p>
+    <p>Kliknutím na štítok ho z tlače vynecháš.</p>
     <p>Štítok nalep na policu. Pri príjme SPS najprv naskenuj štítok police, potom balíky, ktoré na ňu dávaš.</p>
   </div>
   <div class="sheet" id="sheet"></div>
 <script type="module">
-  import { LABELS } from './js/scanimport.js';
+  import { shelfLabels } from './js/scanimport.js';
   import { code128Svg, code128Widths } from './js/code128.js';
+  import { applyLayout } from './js/config.js';
+  import { request } from './js/api.js';
+  import { getUser, displayLogin } from './js/auth.js';
   // QL-700 tlačí 300 dpi: modul 4 body (0,339 mm) – ľahšie čítanie; dlhý kód 3 body (0,254 mm), aby sa zmestil na 62 mm
   const moduleFor = (code) => { const n = code128Widths(code).reduce((a, b) => a + b, 0) + 20; return n * 0.3387 <= 56 ? 0.3387 : 0.254; };
   const sheet = document.getElementById('sheet');
-  for (const l of LABELS) {
+  const who = document.getElementById('who');
+  // štítky podľa rozloženia prihláseného účtu (napr. S1–S4 a „Pri dverách“)
+  try {
+    const rows = await request('/rest/v1/regal_workspaces?select=zones&limit=1');
+    applyLayout(rows?.[0]?.zones || null);
+    const u = getUser();
+    who.textContent = u ? `Štítky pre účet ${displayLogin(u.email)}.` : '';
+  } catch {
+    who.textContent = 'Nie si prihlásený v Regáli – ukazujem predvolené police. Prihlás sa v Regáli a stránku obnov.';
+  }
+  for (const l of shelfLabels()) {
     const el = document.createElement('div');
     el.className = 'label';
     el.dataset.code = l.code;
     el.title = 'Kliknutím vynecháš / pridáš';
-    el.innerHTML = `<div class="t${l.title.length > 4 ? ' long' : ''}">${l.title}</div><span class="bc">${code128Svg(l.code, { module: moduleFor(l.code), height: 11 })}</span><div class="c">${l.code}</div>`;
+    const t = document.createElement('div');
+    t.className = `t${l.title.length > 4 ? ' long' : ''}`;
+    t.textContent = l.title;
+    const bc = document.createElement('span');
+    bc.className = 'bc';
+    bc.innerHTML = code128Svg(l.code, { module: moduleFor(l.code), height: 11 });
+    const c = document.createElement('div');
+    c.className = 'c';
+    c.textContent = l.code;
+    el.append(t, bc, c);
     el.addEventListener('click', () => el.classList.toggle('off'));
     sheet.append(el);
   }
   const mode = document.getElementById('mode');
+  try { const m = localStorage.getItem('regal.shelfLabelMode'); if (m === 'a4' || m === 'ql') mode.value = m; } catch { /* nevadí */ }
+  mode.addEventListener('change', () => { try { localStorage.setItem('regal.shelfLabelMode', mode.value); } catch { /* nevadí */ } });
   const apply = () => {
     document.body.classList.toggle('a4', mode.value === 'a4');
     // pri páske veľkosť papiera neurčujeme – inak by ju Edge otočil na šírku

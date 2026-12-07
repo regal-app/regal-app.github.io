@@ -2,6 +2,7 @@
 // Záznamy zapisuje rozšírenie Regál na Balíkove a Packete do tabuľky regal_events.
 import { rest, request, ApiError } from './api.js';
 import { getSession } from './auth.js';
+import { applyLayout, areaName } from './config.js';
 
 const $ = (s) => document.querySelector(s);
 if (new URLSearchParams(location.search).has('embed')) document.documentElement.classList.add('embed');
@@ -15,8 +16,10 @@ const money = (v) => `${Number(v || 0).toFixed(2).replace('.', ',')} €`;
 const fmtNum = (n) => (/^SK[0-9A-Z]{14,}$/.test(n) ? `${n.slice(0, 6)} ${n.slice(6, 12)} ${n.slice(12)}`
   : /^Z\d{10}$/.test(n) ? `Z ${n.slice(1, 4)} ${n.slice(4, 8)} ${n.slice(8)}` : n);
 const plural = (n, one, few, many) => (n === 1 ? one : n > 1 && n < 5 ? few : many);
-const place = (r) => (!r ? '' : r.location === 'shelf' ? (r.sector || 'polica') : r.location === 'table' ? `Stôl${r.slot ? ` č. ${r.slot}` : ''}`
-  : r.location === 'front' ? `Pred stolom${r.slot ? ` č. ${r.slot}` : ''}` : r.location === 'allegro' ? 'Allegro' : r.location);
+const place = (r) => (!r ? '' : r.location === 'shelf' ? (r.sector || 'polica')
+  : ['table', 'front', 'allegro'].includes(r.location) ? `${areaName(r.location)}${r.slot ? ` č. ${r.slot}` : ''}` : r.location);
+// názvy plôch podľa rozloženia účtu (napr. „Pri dverách“)
+request('/rest/v1/regal_workspaces?select=zones&limit=1').then((rows) => applyLayout(rows?.[0]?.zones || null)).catch(() => {});
 
 function dayFromUrl() {
   const q = new URLSearchParams(location.search).get('d');

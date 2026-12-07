@@ -5,7 +5,7 @@
 import { idb, tx } from './idb.js';
 import { rest, storage, ApiError } from './api.js';
 import { getUser, getSession } from './auth.js';
-import { getConfig, SYNC_INTERVAL_MS, FULL_RECONCILE_MS } from './config.js';
+import { getConfig, SYNC_INTERVAL_MS, FULL_RECONCILE_MS, applyLayout } from './config.js';
 import { defaultZones } from './geometry.js';
 
 const COLS = 'id,tracking_number,location,x,y,sector,package_type,is_allegro,note,workspace_id,client_updated_at,server_updated_at,created_at,slot,size,expires_on,expiry_seen_at';
@@ -62,7 +62,11 @@ export function expirySeenAt() {
 }
 export function getWorkspace() { return workspace; }
 export function getPhotoUrl() { return photoUrl; }
-export function getZones() { return workspace?.zones?.groups ? workspace.zones : defaultZones(); }
+export function getZones() {
+  const z = workspace?.zones?.groups ? workspace.zones : defaultZones();
+  applyLayout(z);   // police a plochy tohto účtu (napr. S1–S4, „Pri dverách“)
+  return z;
+}
 
 // ------------------------------------------------------------------ štart
 export async function init() {
@@ -160,9 +164,11 @@ export function nextSlot(loc, exceptNumber = null, taken = []) {
 let slotMode = 'later';
 export function setSlotMode(m) { slotMode = m === 'now' ? 'now' : 'later'; }
 export const getSlotMode = () => slotMode;
+/** Poradové čísla balíkov mimo políc – výdajňa ich môže mať vypnuté (zones.slots = false, napr. Tulák). */
+export const slotsEnabled = () => workspace?.zones?.slots !== false;
 /** Číslo pre zásielku, ktorá sa ukladá na miesto loc: na tom istom mieste ostáva, inak ďalšie voľné (iba v režime „hneď“). */
 export function slotFor(number, loc, taken = []) {
-  if (!isFloor(loc)) return null;
+  if (!isFloor(loc) || !slotsEnabled()) return null;
   const ex = parcels.get(number);
   if (ex && ex.location === loc) return ex.slot ?? null;    // ostáva na tom istom mieste → číslo sa nemení
   return slotMode === 'now' ? nextSlot(loc, number, taken) : null;
