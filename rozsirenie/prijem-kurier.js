@@ -63,11 +63,21 @@
     for (const cb of document.querySelectorAll('input[type="checkbox"]')) {
       if (cb.closest('#regal-prijem-host, nav, aside, [role="dialog"]')) continue;
       // riadok = najvyšší obal okolo políčka, v ktorom je práve jedno číslo zásielky
-      let best = null, num = null;
-      for (let el = cb.parentElement, k = 0; el && k < 10; el = el.parentElement, k++) {
+      // (keď je v zozname jediná zásielka, nesmie to byť celý zoznam – inak by pásiky boli cez celú tabuľku)
+      let best = null, num = null, firstH = 0;
+      const rowEl = cb.closest('tr, [role="row"], mat-row, .mat-row, .mat-mdc-row, cdk-row, .cdk-row, .mdc-data-table__row');
+      const rowNums = rowEl ? numbersIn(text(rowEl)) : [];
+      if (rowNums.length === 1) { best = rowEl; num = rowNums[0]; }
+      else for (let el = cb.parentElement, k = 0; el && k < 10; el = el.parentElement, k++) {
         const nums = numbersIn(text(el));
         if (nums.length > 1) break;
-        if (nums.length === 1) { best = el; num = nums[0]; }
+        if (el.querySelectorAll('input[type="checkbox"]').length > 1) break;
+        if (nums.length === 1) {
+          const h = el.getBoundingClientRect().height;
+          if (!firstH) firstH = h || 1;
+          else if (h > Math.max(firstH * 2.5, firstH + 60)) break;   // obal je už oveľa vyšší ako riadok
+          best = el; num = nums[0];
+        }
       }
       if (!best || seen.has(num)) continue;
       seen.add(num);
