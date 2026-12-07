@@ -512,12 +512,14 @@ function renderFilters() {
   $$('#filters button').forEach((b) => b.addEventListener('click', () => { state.filter = b.dataset.filter; renderFilters(); renderList(); }));
 }
 
-/** Štítok lehoty SPS: po lehote / končí dnes / zajtra. */
+/** Štítok lehoty SPS: mínus = po lehote (vrátiť), 0 a viac = v poriadku. */
 function expiryBadge(p, long = false) {
+  // ako na Balíkove: 0 a viac = v poriadku, mínus = po lehote, treba vrátiť
   const d = store.daysLeft(p);
-  if (d == null || d > 1) return long && d != null ? `<span class="chip">Lehota ešte ${d} ${d < 5 ? 'dni' : 'dní'}</span>` : '';
-  const t = d < 0 ? `Po lehote ${-d} ${-d === 1 ? 'deň' : -d < 5 ? 'dni' : 'dní'} – vrátiť` : d === 0 ? 'Lehota končí dnes' : 'Lehota končí zajtra';
-  return long ? `<span class="chip exp ${d < 0 ? 'bad' : 'warn'}">${t}</span>` : `<span class="exp ${d < 0 ? 'bad' : 'warn'}">${d < 0 ? `po lehote ${-d} d` : d === 0 ? 'končí dnes' : 'končí zajtra'}</span> · `;
+  if (d == null) return '';
+  if (d >= 0) return long ? `<span class="chip">Lehota: ${d} ${d === 1 ? 'deň' : d > 1 && d < 5 ? 'dni' : 'dní'}</span>` : '';
+  const t = `Po lehote ${-d} ${-d === 1 ? 'deň' : -d < 5 ? 'dni' : 'dní'} – vrátiť`;
+  return long ? `<span class="chip exp bad">${t}</span>` : `<span class="exp bad">po lehote ${-d} d</span> · `;
 }
 function expiryNote() {
   const at = store.expirySeenAt();
@@ -526,7 +528,7 @@ function expiryNote() {
 
 function renderList() {
   let list = store.allParcels();
-  if (state.filter === 'return') list = list.filter((p) => (store.daysLeft(p) ?? 1) <= 0).sort((a, b) => store.daysLeft(a) - store.daysLeft(b));
+  if (state.filter === 'return') list = list.filter((p) => (store.daysLeft(p) ?? 0) < 0).sort((a, b) => store.daysLeft(a) - store.daysLeft(b));
   else if (state.filter !== 'all') list = list.filter((p) => p.location === state.filter);
   const q = normalize(state.query);
   if (q && q.length >= 3 && !store.getParcel(q)) list = list.filter((p) => p.tracking_number.includes(q));

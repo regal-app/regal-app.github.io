@@ -43,7 +43,7 @@ export function counts() {
   const c = { all: 0, table: 0, front: 0, shelf: 0, allegro: 0, ret: 0 };
   for (const p of parcels.values()) {
     c.all++; c[p.location] = (c[p.location] || 0) + 1;
-    const d = daysLeft(p); if (d != null && d <= 0) c.ret++;
+    const d = daysLeft(p); if (d != null && d < 0) c.ret++;   // 0 = posledný deň, ešte v poriadku
   }
   return c;
 }
