@@ -430,8 +430,16 @@
   // ---------------------------------------------------------------- lehota uloženia (Aktuálny stav skladu)
   // Pri zásielke je číslo dní do konca lehoty, záporné = po lehote. Pošleme ho do Regálu (ukáže „Na vrátenie“).
   const EXP_KEY = /expir|lehot|dn[íi]\b|days?|zost[aá]v|remain|deadline|storage|ulo[žz]/i;
-  const DAYS_TXT = /^([+\-−–]?)\s*(\d{1,3})\s*(?:d|dn[íi]|dni|deň|dňa|days?)?\.?$/i;
-  const parseDays = (s) => { const m = String(s).trim().match(DAYS_TXT); return m ? (m[1] && m[1] !== '+' ? -1 : 1) * Number(m[2]) : null; };
+  // Balíkovo: „-3 (4.12.2026)“ = 3 dni po lehote (dátum konca lehoty); samotné „0“ bez dátumu = lehota nie je známa
+  const DAYS_TXT = /^([+\-−–]?)\s*(\d{1,3})\s*(?:d|dn[íi]|dni|deň|dňa|days?)?\.?\s*(?:\(\s*(\d{1,2})\.\s*(\d{1,2})\.\s*(\d{4})\s*\))?$/i;
+  const DAYS_WITH_DATE = /^[+\-−–]?\s*\d{1,3}\s*\(\s*\d{1,2}\.\s*\d{1,2}\.\s*\d{4}\s*\)$/;
+  const parseDays = (s) => {
+    const m = String(s).trim().match(DAYS_TXT);
+    if (!m) return null;
+    if (m[3]) return Math.round((Date.UTC(+m[5], m[4] - 1, +m[3]) - todayUtc()) / 864e5);   // podľa dátumu – platí aj o deň neskôr
+    const n = (m[1] && m[1] !== '+' ? -1 : 1) * Number(m[2]);
+    return n === 0 ? null : n;
+  };
   const todayUtc = () => { const d = new Date(); return Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()); };
   function dateDays(v) {
     const s = String(v).trim();
@@ -452,8 +460,9 @@
       const heads = table ? [...table.querySelectorAll('th, [role="columnheader"], mat-header-cell, .mat-header-cell, .mat-mdc-header-cell')].map(text) : [];
       if (heads.length && !expDiag.headers.length) expDiag.headers = heads.slice(0, 20);
       let d = null;
+      for (const c of cells) { const t = text(c); if (DAYS_WITH_DATE.test(t)) { d = parseDays(t); break; } }
       const hi = heads.findIndex((h) => EXP_KEY.test(h) && !/podan|pridan|prijat/i.test(h));
-      if (hi >= 0 && cells[hi]) d = parseDays(text(cells[hi])) ?? dateDays(text(cells[hi]));
+      if (d == null && hi >= 0 && cells[hi]) d = parseDays(text(cells[hi])) ?? dateDays(text(cells[hi]));
       if (d == null) for (const c of cells) if (EXP_KEY.test(c.className || '')) { d = parseDays(text(c)); if (d != null) break; }
       if (d == null) for (const c of cells) { const s = text(c); if (/^[\-−–]\d{1,3}$/.test(s)) { d = parseDays(s); break; } }
       if (d != null) out.set(number, d);
@@ -468,7 +477,7 @@
         let d = null;
         for (const [k, v] of Object.entries(o)) {
           if (!EXP_KEY.test(k) || /created|insert|accept|prijat|podan/i.test(k)) continue;
-          if (typeof v === 'number' && Number.isInteger(v) && Math.abs(v) < 400 && /day|dn|remain|zost/i.test(k)) { d = v; break; }
+          if (typeof v === 'number' && Number.isInteger(v) && v !== 0 && Math.abs(v) < 400 && /day|dn|remain|zost/i.test(k)) { d = v; break; }   // 0 = lehota neznáma
           if (typeof v === 'string') { d = dateDays(v) ?? (/day|dn|remain|zost/i.test(k) ? parseDays(v) : null); if (d != null) break; }
         }
         if (d != null) for (const n of nums) if (!out.has(n)) out.set(n, d);
@@ -477,10 +486,11 @@
     return out;
   }
   let expSent = { sig: '', at: 0 };
+  const expAcc = new Map();   // zoznam na Balíkove drží v stránke len viditeľné riadky → zbierame počas posúvania
   async function maybeSendExpiry() {
     if (!isTop || !isStockPage()) return;
-    const m = stockExpiry();
-    const items = [...m].map(([n, d]) => ({ n, d }));
+    for (const [n, d] of stockExpiry()) expAcc.set(n, d);
+    const items = [...expAcc].map(([n, d]) => ({ n, d }));
     const sig = JSON.stringify(items);
     if (sig === expSent.sig && Date.now() - expSent.at < 10 * 60e3) return;
     if (!items.length && Date.now() - expSent.at < 60e3) return;
