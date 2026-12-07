@@ -1276,7 +1276,9 @@ async function openSettings() {
     <section class="set-sec">
       <h3>Účet</h3>
       ${user ? `<p>Prihlásený ako <b>${esc(auth.displayLogin(user.email))}</b>.</p>
-        <div class="set-row"><button type="button" class="btn" data-s="logout">Odhlásiť sa</button></div>`
+        <div class="set-row"><button type="button" class="btn" data-s="logout">Odhlásiť sa</button></div>
+        ${user.email === 'demo@regal.invalid' ? `<p class="muted">Toto je ukážkový účet – zásielky sú vymyslené. Tlačidlom ho vrátiš do pôvodného stavu (20 zásielok, pôvodné police).</p>
+        <div class="set-row"><button type="button" class="btn primary" data-s="demo-reset">Obnoviť demo</button></div>` : ''}`
       : `<p>Nie si prihlásený – zásielky sa ukladajú iba v tomto zariadení a odošlú sa po prihlásení.</p>
         <div class="set-row"><button type="button" class="btn primary" data-s="login">Prihlásiť sa</button></div>`}
     </section>
@@ -1398,6 +1400,16 @@ async function openSettings() {
     }
     if (a === 'install') {
       d.close(); installApp();
+    }
+    if (a === 'demo-reset') {
+      if (!confirm('Vrátiť demo do pôvodného stavu? Všetky zmeny v deme sa zahodia.')) return;
+      try {
+        await apiRequest('/rest/v1/rpc/regal_demo_reset', { method: 'POST', body: {}, responseType: 'none', retries: 0 });
+        await store.wipeLocalData();
+        d.close();
+        await store.syncNow({ full: true });
+        toast('Demo je obnovené.');
+      } catch (e) { toast(`Obnovenie sa nepodarilo: ${e.message || e}`, 'error'); }
     }
     if (a === 'update') checkForUpdate(true);
     if (a === 'setup') { d.close(); openSetup(); }
