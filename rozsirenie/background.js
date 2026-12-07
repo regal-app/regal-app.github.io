@@ -6,14 +6,16 @@
 const DEFAULTS = {
   supabaseUrl: 'https://pudvswjifctcskujrzlr.supabase.co',
   supabaseKey: 'sb_publishable_1uf5XK4NkDNF1OussTFXGA_pZQFwYkg',   // verejný (publishable) kľúč – dáta chránia pravidlá RLS
-  appUrl: 'https://tominojanderlik.github.io/regal/',
+  appUrl: 'https://regal-app.github.io/',
 };
 const TIMEOUT_MS = 12000;
 const COLS = 'tracking_number,location,x,y,sector,package_type,is_allegro,note,created_at,client_updated_at,slot';
 
 async function config() {
   const { config: c } = await chrome.storage.local.get('config');
-  return { ...DEFAULTS, ...(c || {}) };
+  const out = { ...DEFAULTS, ...(c || {}) };
+  if (/tominojanderlik\.github\.io/i.test(out.appUrl || '')) out.appUrl = DEFAULTS.appUrl;   // Regál sa presťahoval na regal-app.github.io
+  return out;
 }
 
 // ------------------------------------------------------------------ relácia

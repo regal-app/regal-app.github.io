@@ -70,7 +70,7 @@ async function start() {
   // čísla na stole / pred stolom sa prideľujú hneď pri ukladaní (iný režim iba v správcovskom režime)
   store.setSlotMode(ADMIN ? (localStorage.getItem(SLOT_MODE_KEY) || 'now') : 'now');
   $('#numbering-btn').addEventListener('click', () => openNumbering());
-  // odkaz z rozšírenia: …/regal/?q=ČÍSLO → rovno vyhľadá zásielku
+  // odkaz z rozšírenia: …/?q=ČÍSLO → rovno vyhľadá zásielku
   const q0 = new URLSearchParams(location.search).get('q');
   if (q0) { $('#q').value = q0; runSearch(q0); history.replaceState(null, '', location.pathname); }
   renderSync(store.getStatus());
