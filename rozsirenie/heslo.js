@@ -307,6 +307,26 @@
     if (!flashTimer) hint();
   }
   setInterval(tickArm, 300);
+  // Enter = vydať aj mimo políčka na heslo: po zadaní hotovosti v okienku Regálu alebo po kliknutí vedľa
+  // (kurzor nie je v žiadnom políčku ani na tlačidle stránky)
+  window.__regalHesloConfirm = () => { if (!armed) return false; confirmArmed(); return true; };
+  const EDITABLE = /^(INPUT|TEXTAREA|SELECT|BUTTON|A|OPTION)$/;
+  const busyTarget = (e) => {
+    const t = e.composedPath?.()[0] || e.target;
+    return !!(t && t.nodeType === 1 && (EDITABLE.test(t.tagName) || t.isContentEditable || t.closest?.('[role="button"],[role="textbox"],[role="combobox"]')));
+  };
+  let looseEnter = false;
+  addEventListener('keydown', (e) => {
+    if (e.key !== 'Enter' || e.repeat || !armed || busyTarget(e)) return;
+    e.preventDefault(); e.stopImmediatePropagation();
+    looseEnter = true;
+  }, true);
+  addEventListener('keyup', (e) => {
+    if (e.key !== 'Enter' || !looseEnter) return;
+    looseEnter = false;
+    e.preventDefault(); e.stopImmediatePropagation();
+    confirmArmed();
+  }, true);
   // Packeta: Enter v prázdnom „Zapíšte ďalšie heslo“ = vydať (keď je zásielka z políčka Regálu)
   if (site === 'packeta') {
     addEventListener('keydown', (e) => {

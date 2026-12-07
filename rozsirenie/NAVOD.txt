@@ -11,6 +11,8 @@ REGÁL – rozšírenie pre Microsoft Edge (funguje aj v Google Chrome)
     „Chystáte sa vydať…“ (Packeta), políčko zazelená a napíše čo vydáš (aj dobierku /
     sumu na úhradu). Ďalší Enter klikne „Potvrdenie doručenia“ (SPS) alebo „Vydať
     zásielku / zásielky“ (Packeta; funguje aj Enter v prázdnom „Zapíšte ďalšie heslo“).
+    Enter vydá aj po kliknutí vedľa (mimo políčok) a po zadaní sumy do „iná“ pri
+    hotovosti – keď je suma menšia ako dobierka, nevydá a ukáže „Chýba ešte“.
     Ďalšie heslo Packety napísané do políčka sa pridá do toho istého okna.
     Esc ponuku zruší. Stará zásielka, ktorá ostala na stránke, a zásielka otvorená
     priamo v Balíkove / Packete (nie cez políčko) sa Enterom nevydá nikdy.

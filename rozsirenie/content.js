@@ -250,7 +250,21 @@
       box.querySelectorAll('[data-paid]').forEach((x) => x.classList.remove('on'));
       out.innerHTML = changeText();
     });
-    inp.addEventListener('keydown', (e) => e.stopPropagation(), true);
+    // Enter v políčku „iná“ = vydať (ako Enter v políčku na heslo); keď chýbajú peniaze, nevydá
+    let enterDown = false;
+    inp.addEventListener('keydown', (e) => {
+      e.stopPropagation();
+      if (e.key === 'Enter') { e.preventDefault(); if (!e.repeat) enterDown = true; }
+    }, true);
+    inp.addEventListener('keyup', (e) => {
+      e.stopPropagation();
+      if (e.key !== 'Enter' || !enterDown) return;
+      enterDown = false; e.preventDefault();
+      if (paid != null && paid < cash) { out.innerHTML = changeText(); return; }
+      inp.blur();
+      if (!window.__regalHesloConfirm?.()) out.innerHTML = changeText();
+    }, true);
+    inp.addEventListener('blur', () => { enterDown = false; });
   }
   function updateCash() {
     autoCheckBoxes();
