@@ -124,7 +124,7 @@
   }
 
   // ---------------------------------------------------------------- spracovanie fronty
-  let busy = false, waiting = null, lastErr = 0;
+  let busy = false, waiting = null, lastErr = 0, lastItemAt = 0;
   async function tick() {
     if (busy || document.visibilityState !== 'visible') return;
     const page = onPage();
@@ -141,22 +141,25 @@
         log(waiting.number);
         status(`Prijatá ✓ <span class="num">${esc(fmt(waiting.number))}</span>`, 'ok');
         waiting = null;
-        return;   // ďalšie číslo vpíšeme v ďalšom kroku
+        // ďalšie číslo hneď (bez čakania na ďalší krok)
       }
-      if (res && !res.ok) {
+      else if (res && !res.ok) {
         if (!waiting.err) status(`Balíkovo hlási: <b>${esc(res.text)}</b><br>Oprav číslo alebo vymaž políčko – potom pokračujem ďalším.`, 'err');
         waiting.err = true;
         if (normalize(inp.value) !== waiting.number) waiting = null;   // používateľ políčko opravil / vymazal
         return;
       }
-      if (normalize(inp.value) === waiting.number) {
+      else if (normalize(inp.value) === waiting.number) {
         if (!auto && Date.now() - waiting.at > 2000) status(`Vpísané <span class="num">${esc(fmt(waiting.number))}</span><br>Klikni <b>Príjem od zákazníka</b>.`, 'ok');
         return;
+      } else {
+        // políčko sa vyprázdnilo, ale hláška o prijatí sa neukázala – chvíľu počkáme, potom pokračujeme
+        if (!waiting.clearedAt) waiting.clearedAt = Date.now();
+        if (Date.now() - waiting.clearedAt < 1200 && Date.now() - waiting.at < 4000) return;
+        log(waiting.number);
+        waiting = null;
+        status(IDLE);
       }
-      if (Date.now() - waiting.at < 4000) return;   // hláška ešte nemusí byť na stránke
-      log(waiting.number);
-      waiting = null;
-      status(IDLE);
     }
     if (inp.value.trim()) return;   // v políčku niečo je (píšeš ručne) → neprepisujeme
     busy = true;
@@ -168,6 +171,7 @@
       }
       if (st.classList.contains('err') || st.classList.contains('warn')) status(IDLE);
       if (!r.item) return;
+      lastItemAt = Date.now();
       // zabrať položku (aby sa to isté číslo nevpísalo dvakrát v dvoch kartách)
       const c = await send({ type: 'queueTake', id: r.item.id });
       if (!c.ok || !c.taken) return;
@@ -188,6 +192,11 @@
       }
     } finally { busy = false; }
   }
-  setInterval(tick, 1500);
-  setTimeout(tick, 400);
+  // kým sa niečo deje (vpisuje sa / pred chvíľou prišlo číslo z mobilu), kontrolujeme často; inak raz za 1,5 s
+  async function loop() {
+    try { await tick(); } catch { /* ďalší krok to skúsi znova */ }
+    const fast = waiting || Date.now() - lastItemAt < 30000;
+    setTimeout(loop, fast ? 300 : 1500);
+  }
+  setTimeout(loop, 400);
 })();
