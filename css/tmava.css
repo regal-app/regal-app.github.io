@@ -133,7 +133,7 @@ button.kpi:hover { border-color: var(--ink-3); }
 .label-msg.ok { background: #12352A; color: #8FE3C2; }
 .label-msg.error { background: #3A1515; color: #FFB4B4; }
 .label-msg.warn { background: #3D2A06; color: #FFD58A; }
-.sheet, .scanner { background: var(--card); color: var(--ink); }
+.sheet { background: var(--card); color: var(--ink); }
 input, select, textarea { background: var(--paper-2); color: var(--ink); border-color: var(--line); }
 .bottom-nav { background: var(--card); border-top-color: var(--line); }
 .bottom-nav .nav-primary { background: var(--signal); color: var(--signal-ink); }
@@ -341,3 +341,55 @@ body[data-view="prijem"] .kpis, body[data-view="prijem"] .layout, body[data-view
 .plist li.exp-note { grid-column: 1 / -1; padding: 6px 8px 10px; color: var(--ink-2); font-size: .9rem; border: 0; }
 .ri-ret { background: #FF6B6B !important; color: #16203A !important; margin-right: 4px; }
 .marker.expired .marker-dot::after { content: ''; position: absolute; top: -4px; right: -4px; width: 10px; height: 10px; border-radius: 50%; background: #FF5A5A; border: 2px solid #0B1120; }
+
+/* ---------------------------------------------------------------- skener (fotoaparát) */
+.scanner { padding: 0; border: 0; background: #000; color: #fff; width: min(520px, 100vw); max-width: 100vw; border-radius: 22px; overflow: hidden; box-shadow: 0 30px 80px -20px rgba(0,0,0,.8); }
+.scanner::backdrop { background: rgba(4, 7, 15, .82); }
+.scan-stage { position: relative; aspect-ratio: 3 / 4; max-height: 86dvh; background: #000; overflow: hidden; }
+.scan-stage video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
+.scan-shade { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; }
+.scan-frame { position: relative; width: 82%; aspect-ratio: 2.2 / 1; border-radius: 18px; box-shadow: 0 0 0 200vmax rgba(5, 8, 18, .58); translate: 0 -6%; }
+.sc-c { position: absolute; width: 34px; height: 34px; border: 4px solid var(--signal); }
+.sc-c.tl { left: -2px; top: -2px; border-right: 0; border-bottom: 0; border-top-left-radius: 18px; }
+.sc-c.tr { right: -2px; top: -2px; border-left: 0; border-bottom: 0; border-top-right-radius: 18px; }
+.sc-c.bl { left: -2px; bottom: -2px; border-right: 0; border-top: 0; border-bottom-left-radius: 18px; }
+.sc-c.br { right: -2px; bottom: -2px; border-left: 0; border-top: 0; border-bottom-right-radius: 18px; }
+.scan-line { position: absolute; left: 8%; right: 8%; top: 50%; height: 2px; border-radius: 2px; background: var(--signal); box-shadow: 0 0 14px 2px rgba(255, 194, 26, .7); animation: scanline 1.8s ease-in-out infinite alternate; }
+@keyframes scanline { from { translate: 0 -38px; opacity: .55; } to { translate: 0 38px; opacity: 1; } }
+.scanner[data-state="ok"] .sc-c { border-color: #4CC79A; }
+.scan-top { position: absolute; left: 0; right: 0; top: 0; display: flex; align-items: center; gap: 10px; padding: calc(14px + env(safe-area-inset-top, 0px)) 14px 30px 18px; background: linear-gradient(rgba(4,7,15,.85), rgba(4,7,15,0)); }
+.scan-heading { flex: 1; min-width: 0; display: grid; gap: 1px; }
+.scan-kicker { font: 700 11px var(--f-body); letter-spacing: .16em; text-transform: uppercase; color: var(--signal); }
+.scan-heading h2 { margin: 0; font: 700 20px/1.15 var(--f-sign, var(--f-body)); color: #fff; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.scan-round { flex: none; width: 46px; height: 46px; border-radius: 50%; border: 1px solid rgba(255,255,255,.18); background: rgba(20, 28, 47, .72); color: #fff; display: grid; place-items: center; cursor: pointer; backdrop-filter: blur(6px); }
+.scan-round svg { width: 22px; height: 22px; }
+.scan-round[aria-pressed="true"] { background: var(--signal); color: var(--signal-ink); border-color: var(--signal); }
+.scan-bottom { position: absolute; left: 0; right: 0; bottom: 0; display: grid; gap: 12px; padding: 40px 14px calc(16px + env(safe-area-inset-bottom, 0px)); background: linear-gradient(rgba(4,7,15,0), rgba(4,7,15,.9) 42%); }
+.scan-msg { justify-self: center; margin: 0; max-width: 100%; min-height: 0; padding: 9px 16px; border-radius: 999px; background: rgba(20, 28, 47, .82); border: 1px solid rgba(255,255,255,.14); font-size: .95rem; line-height: 1.35; color: #E3E8F2; text-align: center; backdrop-filter: blur(6px); }
+.scan-msg:empty { display: none; }
+.scan-msg[data-kind="error"] { color: #FFB1B1; border-color: rgba(255,107,107,.55); border-radius: 16px; }
+.scan-msg[data-kind="warn"] { color: var(--signal); border-color: rgba(255,194,26,.45); }
+.scan-msg[data-kind="ok"] { color: #8BEBC2; border-color: rgba(76,199,154,.55); }
+.scan-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.scan-act { position: relative; min-height: 54px; display: flex; align-items: center; justify-content: center; gap: 10px; border-radius: 16px; border: 1px solid rgba(255,255,255,.16); background: rgba(30, 39, 64, .82); color: #fff; font: 600 1rem var(--f-body); cursor: pointer; backdrop-filter: blur(6px); }
+.scan-act svg { width: 22px; height: 22px; color: var(--signal); }
+.scan-act:active { background: rgba(46, 58, 92, .9); }
+@media (max-width: 899px) {
+  .scanner { width: 100vw; height: 100dvh; max-height: 100dvh; margin: 0; border-radius: 0; }
+  .scan-stage { aspect-ratio: auto; height: 100dvh; max-height: none; }
+}
+
+/* ---------------------------------------------------------------- režim „Na vrátenie“ */
+.ret-btn { color: #FFB1B1; border-color: rgba(255,107,107,.5); background: rgba(255,90,90,.10); }
+.ret-btn b { color: #fff; background: #E5484D; border-radius: 999px; padding: 0 7px; margin-left: 2px; }
+.ret-btn svg { color: #FF8A8A; }
+.ret-banner { display: flex; align-items: center; gap: 12px; margin: 10px 12px 0; padding: 10px 12px 10px 14px; border-radius: 14px; background: rgba(229,72,77,.14); border: 1px solid rgba(255,107,107,.55); color: #FFD9D9; font-size: .95rem; }
+.ret-banner[hidden] { display: none; }
+.ret-banner b { color: #fff; font-size: 1.05rem; }
+.ret-text { flex: 1; min-width: 0; }
+.ret-dot { width: 12px; height: 12px; border-radius: 50%; background: #FF5A5A; box-shadow: 0 0 0 4px rgba(255,90,90,.25); flex: none; }
+.marker.dim { opacity: .22; filter: grayscale(1); pointer-events: none; }
+.marker.ret { z-index: 3; }
+.marker.ret .marker-dot { outline: 3px solid #FF5A5A; outline-offset: 2px; animation: retpulse 1.4s ease-in-out infinite; }
+.marker.ret:not(.parcel) .marker-dot { background: #E5484D; color: #fff; }
+@keyframes retpulse { 50% { outline-offset: 6px; outline-color: rgba(255,90,90,.35); } }

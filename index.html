@@ -99,6 +99,11 @@
   </section>
   <main class="layout">
     <section class="map-panel" aria-label="Mapa pracoviska">
+      <div class="ret-banner" data-ret-banner hidden role="status">
+        <span class="ret-dot" aria-hidden="true"></span>
+        <span class="ret-text"><b data-ret-count>0</b> <span data-ret-word>zásielok</span> po lehote – sú na mape označené červenou</span>
+        <button type="button" class="btn small" data-ret-off>Hotovo</button>
+      </div>
       <div class="map-tools">
         <ul class="legend" aria-label="Legenda">
           <li><i class="lg2 lg2-shelf"></i>Police</li>
@@ -107,6 +112,10 @@
           <li><i class="lg2 lg2-allegro"></i>Allegro</li>
           <li class="lg-hint">podrž balík na stole a potiahni = presun</li>
         </ul>
+        <button type="button" class="btn small ret-btn" data-ret-on hidden title="Ukázať na mape zásielky po lehote">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14 4 9l5-5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/><path d="M4 9h10a6 6 0 0 1 0 12h-3" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
+          <span>Na vrátenie <b data-ret-btn-count>0</b></span>
+        </button>
         <button type="button" class="btn small toggle-photo" data-toggle-photo aria-pressed="true" title="Zapnúť alebo vypnúť fotku pod zónami">
           <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="9" cy="10" r="1.8" fill="currentColor"/><path d="m4 18 5-5 4 4 3-3 4 4" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
           <span>Fotka</span>
@@ -272,19 +281,36 @@
 
   <!-- Skener -->
   <dialog id="scanner-dialog" class="scanner" aria-labelledby="scan-title">
-    <header class="sheet-head on-dark">
-      <h2 id="scan-title" data-scan-title>Naskenuj čiarový kód</h2>
-      <button type="button" class="icon-btn" data-close aria-label="Zavrieť skener">✕</button>
-    </header>
-    <div class="scan-view">
+    <div class="scan-stage">
       <video muted playsinline autoplay></video>
-      <div class="scan-window" aria-hidden="true"></div>
-    </div>
-    <p class="scan-msg" data-scan-msg role="status"></p>
-    <div class="scan-actions">
-      <button type="button" class="btn on-dark" data-torch hidden aria-pressed="false">Svetlo</button>
-      <label class="btn on-dark file-btn">Odfotiť štítok<input type="file" accept="image/*" capture="environment" data-scan-file></label>
-      <button type="button" class="btn on-dark" data-manual>Zadať číslo ručne</button>
+      <div class="scan-shade" aria-hidden="true">
+        <div class="scan-frame"><i class="sc-c tl"></i><i class="sc-c tr"></i><i class="sc-c bl"></i><i class="sc-c br"></i><span class="scan-line"></span></div>
+      </div>
+      <header class="scan-top">
+        <div class="scan-heading">
+          <span class="scan-kicker">Regál</span>
+          <h2 id="scan-title" data-scan-title>Naskenuj čiarový kód</h2>
+        </div>
+        <button type="button" class="scan-round" data-torch hidden aria-pressed="false" aria-label="Svetlo" title="Svetlo">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 2h6l-1 6h3l-7 14 1-9H8z" fill="currentColor"/></svg>
+        </button>
+        <button type="button" class="scan-round" data-close aria-label="Zavrieť skener" title="Zavrieť">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>
+        </button>
+      </header>
+      <div class="scan-bottom">
+        <p class="scan-msg" data-scan-msg role="status"></p>
+        <div class="scan-actions">
+          <label class="scan-act file-btn">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><circle cx="12" cy="13" r="3.5" fill="none" stroke="currentColor" stroke-width="2"/></svg>
+            <span>Odfotiť štítok</span><input type="file" accept="image/*" capture="environment" data-scan-file>
+          </label>
+          <button type="button" class="scan-act" data-manual>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="6" width="19" height="12" rx="2.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M6 10h1M9.5 10h1M13 10h1M16.5 10h1M7 14h10" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+            <span>Zadať ručne</span>
+          </button>
+        </div>
+      </div>
     </div>
   </dialog>
 

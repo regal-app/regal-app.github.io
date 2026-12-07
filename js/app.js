@@ -137,6 +137,8 @@ function bindStatic() {
   }));
   $('[data-open-photo]').addEventListener('click', () => pickPhoto());
   // prepínač fotky: zapamätá sa v zariadení
+  $('[data-ret-on]').addEventListener('click', () => setReturnMode(true));
+  $('[data-ret-off]').addEventListener('click', () => setReturnMode(false));
   const photoBtn = $('[data-toggle-photo]');
   const setPhoto = (on) => {
     map.setPhotoVisible(on);
@@ -160,7 +162,8 @@ function bindStatic() {
   $$('[data-rail]').forEach((b) => b.addEventListener('click', (e) => {
     const a = b.dataset.rail;
     if (a === 'map') { showView('map'); $('.map-panel').scrollIntoView({ behavior: 'smooth' }); }
-    if (a === 'list') { showView('list'); state.filter = e.target.closest('[data-rail-ret]') ? 'return' : 'all'; renderFilters(); renderList(); $('.side').scrollIntoView({ behavior: 'smooth' }); $('#list').scrollTop = 0; }
+    if (a === 'list' && e.target.closest('[data-rail-ret]')) { setReturnMode(true); return; }
+    if (a === 'list') { showView('list'); state.filter = 'all'; renderFilters(); renderList(); $('.side').scrollIntoView({ behavior: 'smooth' }); $('#list').scrollTop = 0; }
     if (a === 'prehlad' || a === 'prijem' || a === 'navod') showView(a);
     if (a === 'scan') startScanSeries();
     if (a === 'submit') startSubmitScan();
@@ -207,6 +210,29 @@ function onDataChange(info) {
   renderAll();
 }
 
+/** Režim „Na vrátenie“: na mape svietia len zásielky po lehote, ostatné sú stlmené. */
+function setReturnMode(on) {
+  state.filter = on ? 'return' : 'all';
+  if (on) {
+    state.found = null; state.selected = null;
+    if (document.body.dataset.view !== 'map') showView('map');
+    if (matchMedia('(max-width: 899px)').matches) $('.map-panel')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+  renderAll();
+  if (on) map.fit?.(true);
+}
+function renderReturnUi() {
+  const n = store.counts().ret;
+  if (state.filter === 'return' && !n) { state.filter = 'all'; }
+  const on = state.filter === 'return';
+  $('[data-ret-banner]').hidden = !on;
+  $('[data-ret-count]').textContent = String(n);
+  $('[data-ret-word]').textContent = n === 1 ? 'zásielka' : n > 1 && n < 5 ? 'zásielky' : 'zásielok';
+  const btn = $('[data-ret-on]');
+  btn.hidden = !n || on;
+  $('[data-ret-btn-count]').textContent = String(n);
+}
+
 function renderAll() {
   renderFilters();
   renderList();
@@ -219,7 +245,9 @@ function renderAll() {
     photoUrl: photo,
     selected: state.selected,
     found: state.found,
+    returnMode: state.filter === 'return',
   });
+  renderReturnUi();
   $('#no-photo').hidden = true;   // schéma je plnohodnotná mapa, fotka je voliteľná
   renderResult();
   renderDash();
@@ -509,7 +537,12 @@ function renderFilters() {
   if (c.ret || state.filter === 'return') items.push(['return', 'Na vrátenie', c.ret]);
   $('#filters').innerHTML = items.map(([k, label, n]) =>
     `<button type="button" data-filter="${k}"${k === 'return' ? ' class="f-return"' : ''} aria-pressed="${state.filter === k}">${label} <b>${n || 0}</b></button>`).join('');
-  $$('#filters button').forEach((b) => b.addEventListener('click', () => { state.filter = b.dataset.filter; renderFilters(); renderList(); }));
+  $$('#filters button').forEach((b) => b.addEventListener('click', () => {
+    const was = state.filter === 'return';
+    if (b.dataset.filter === 'return') { setReturnMode(true); return; }
+    state.filter = b.dataset.filter;
+    if (was) renderAll(); else { renderFilters(); renderList(); }
+  }));
 }
 
 /** Štítok lehoty SPS: mínus = po lehote (vrátiť), 0 a viac = v poriadku. */

@@ -599,6 +599,7 @@ export class MapView {
     }
     const sel = this.data.selected;
     const found = this.data.found?.tracking_number;
+    const ret = !!this.data.returnMode;   // režim „Na vrátenie“: svietia len zásielky po lehote
     for (const [key, list] of groups) {
       const p0 = list[0];
       const [x, y] = displayPoint(p0, z);
@@ -607,11 +608,12 @@ export class MapView {
       const single = list.length === 1;
       const draggable = this.mode === 'view' && single && isSel && (p0.location === 'table' || p0.location === 'front');
       const floor = single && (p0.location === 'table' || p0.location === 'front');
-      const label = floor && p0.slot ? String(p0.slot) : p0.location === 'shelf' || p0.location === 'allegro' ? String(list.length) : p0.tracking_number.slice(-4);
+      const nExp = list.filter((p) => this.h.isExpired?.(p)).length;
+      const label = floor && p0.slot ? String(p0.slot) : p0.location === 'shelf' || p0.location === 'allegro' ? String(ret && nExp ? nExp : list.length) : p0.tracking_number.slice(-4);
       let rot = 0;
       if (floor) { for (const ch of p0.tracking_number) rot = (rot * 31 + ch.charCodeAt(0)) % 997; rot = (rot % 13) - 6; }
       const b = el('button', {
-        class: `marker loc-${p0.location}${isSel ? ' selected' : ''}${isFound ? ' found' : ''}${single ? '' : ' cluster'}${list.some((p) => p._pending) ? ' pending' : ''}${single && p0.package_type === 'bag' ? ' bag' : ''}${draggable ? ' draggable' : ''}${floor ? ` parcel size-${p0.size || 'm'}${p0.slot ? ' has-slot' : ''}` : ''}${list.some((p) => this.h.isExpired?.(p)) ? ' expired' : ''}`,
+        class: `marker loc-${p0.location}${isSel ? ' selected' : ''}${isFound ? ' found' : ''}${single ? '' : ' cluster'}${list.some((p) => p._pending) ? ' pending' : ''}${single && p0.package_type === 'bag' ? ' bag' : ''}${draggable ? ' draggable' : ''}${floor ? ` parcel size-${p0.size || 'm'}${p0.slot ? ' has-slot' : ''}` : ''}${nExp ? ' expired' : ''}${ret ? (nExp ? ' ret' : ' dim') : ''}`,
         type: 'button',
         style: `left:${x * 100}%;top:${y * 100}%${floor ? `;--rot:${rot}deg` : ''}`,
         'data-numbers': list.map((p) => p.tracking_number).join(','),
