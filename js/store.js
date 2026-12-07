@@ -20,7 +20,7 @@ let photoUrl = null;
 let clockOffset = 0;            // serverTime - localTime (ms)
 let offsetMeasuredAt = 0;
 let status = { state: 'idle', lastSync: null, pending: 0, failed: [], message: '' };
-const listeners = { change: new Set(), status: new Set(), notice: new Set() };
+const listeners = { change: new Set(), status: new Set(), notice: new Set(), owner: new Set() };
 const dataChannel = 'BroadcastChannel' in self ? new BroadcastChannel('regal-data') : null;
 
 export function on(evt, fn) { listeners[evt].add(fn); return () => listeners[evt].delete(fn); }
@@ -284,7 +284,12 @@ export async function syncNow({ full = false } = {}) {
   if (!supabaseUrl) { setStatus({ state: 'no_config', message: 'Nastav pripojenie k Supabase.' }); return; }
   if (!getSession()) { setStatus({ state: 'signed_out', message: 'Prihlás sa, aby sa zásielky synchronizovali.' }); return; }
   if (!navigator.onLine) { setStatus({ state: 'offline', message: 'Bez internetu – zmeny čakajú na odoslanie.' }); return; }
+  // dáta v zariadení patria jednému účtu – iný účet ich nesmie prevziať ani odoslať pod svojím menom
   running = true;
+  let own;
+  try { own = await checkOwner(); } catch { own = 'ok'; }
+  if (own === 'conflict') { running = false; return; }
+  if (own === 'switched' || own === 'adopted') full = true;
   setStatus({ state: 'syncing', message: 'Synchronizujem…' });
   const guard = new Promise((_, rej) => setTimeout(() => rej(new ApiError('Synchronizácia trvala príliš dlho.', { kind: 'timeout' })), 90_000));
   try {
@@ -544,7 +549,52 @@ export async function verifyParcel(number) {
   }
 }
 
-/** Po odhlásení necháme cache aj frontu – po prihlásení sa odošle. Úplné vymazanie len na žiadosť. */
+// ------------------------------------------------------------------ komu patria dáta v zariadení
+// Po odhlásení necháme cache aj frontu – po prihlásení TOHO ISTÉHO účtu sa odošle.
+// Prihlási sa iný účet → dáta predošlého účtu sa zo zariadenia vymažú (s neodoslanými zmenami až po potvrdení).
+let ownerConflict = null;      // { previous: {id, email}, pending } – čaká na rozhodnutie používateľa
+/** → 'ok' | 'adopted' (prvé zapamätanie) | 'switched' (dáta iného účtu vymazané) | 'conflict' (neodoslané zmeny iného účtu – čaká sa) */
+async function checkOwner() {
+  const user = getUser();
+  if (!user?.id) return 'ok';
+  const owner = await idb.get('meta', 'owner');
+  if (!owner?.id) {
+    // staršia verzia owner nepoznala: lokálne dáta patria tomu, kto je teraz prihlásený
+    await idb.put('meta', { id: user.id, email: user.email || '' }, 'owner');
+    return 'adopted';   // pre istotu úplná synchronizácia (zariadenie mohlo mať dáta iného účtu)
+  }
+  if (owner.id === user.id) return 'ok';
+  const pending = (await idb.getAll('outbox')).length;
+  if (pending) {
+    if (ownerConflict) return 'conflict';     // otázka už je otvorená
+    ownerConflict = { previous: owner, pending };
+    setStatus({ state: 'error', message: 'V zariadení sú neodoslané zmeny iného účtu.' });
+    emit('owner', ownerConflict);
+    return 'conflict';
+  }
+  await switchOwner(user);
+  return 'switched';
+}
+async function switchOwner(user) {
+  await Promise.all(['parcels', 'outbox', 'meta', 'blobs', 'released'].map((st) => idb.clear(st)));
+  parcels.clear();
+  workspace = null;
+  await refreshPhotoUrl();
+  updatePendingCount([]);
+  await idb.put('meta', { id: user.id, email: user.email || '' }, 'owner');
+  ownerConflict = null;
+  changed({ source: 'wipe' });
+}
+/** Rozhodnutie pri neodoslaných zmenách iného účtu: 'discard' = vymazať ich a pokračovať s novým účtom. */
+export async function resolveOwnerConflict(choice) {
+  const user = getUser();
+  if (choice !== 'discard' || !user?.id) { ownerConflict = null; return; }
+  await switchOwner(user);
+  await syncNow({ full: true });
+}
+export const getOwnerConflict = () => ownerConflict;
+
+/** Úplné vymazanie len na žiadosť (Nastavenia). */
 export async function wipeLocalData() {
   await Promise.all(['parcels', 'outbox', 'meta', 'blobs', 'released'].map((s) => idb.clear(s)));
   parcels.clear();

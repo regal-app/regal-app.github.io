@@ -69,6 +69,16 @@ async function start() {
   store.on('change', onDataChange);
   store.on('status', renderSync);
   store.on('notice', (n) => toast(n.text, n.kind === 'error' ? 'error' : ''));
+  // prihlásil sa iný účet, ale v zariadení sú neodoslané zmeny predošlého účtu
+  store.on('owner', async (c) => {
+    const prev = auth.displayLogin(c.previous?.email) || 'iného účtu';
+    const now = auth.displayLogin(auth.getUser()?.email) || 'nový účet';
+    const ok = confirm(`V tomto zariadení ${c.pending === 1 ? 'je 1 neodoslaná zmena' : `je ${c.pending} neodoslaných zmien`} účtu „${prev}“.\n\n`
+      + `OK = vymazať ich a pokračovať ako „${now}“.\n`
+      + `Zrušiť = odhlásiť sa. Prihlás sa späť ako „${prev}“, zmeny sa odošlú, a až potom prepni účet.`);
+    if (ok) { await store.resolveOwnerConflict('discard'); toast(`Zariadenie je prepnuté na účet ${now}.`); }
+    else { await auth.signOut(); await store.resolveOwnerConflict('keep'); toast(`Odhlásené. Prihlás sa ako ${prev}, aby sa zmeny odoslali.`); }
+  });
   auth.onSessionChange(() => { renderSync(store.getStatus()); store.requestSync(0); });
 
   renderAll();
