@@ -400,3 +400,19 @@ body[data-view="prijem"] .kpis, body[data-view="prijem"] .layout, body[data-view
 html[data-areas]:not([data-areas~="table"]) [data-area="table"],
 html[data-areas]:not([data-areas~="front"]) [data-area="front"],
 html[data-areas]:not([data-areas~="allegro"]) [data-area="allegro"] { display: none !important; }
+
+/* úvodná obrazovka pre neprihlásených */
+.welcome { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; overflow-y: auto;
+  padding: max(24px, env(safe-area-inset-top)) 18px max(24px, env(safe-area-inset-bottom));
+  background: radial-gradient(120% 80% at 50% 0%, #17213A 0%, var(--paper) 60%); }
+.welcome[hidden] { display: none; }
+html.signed-out body { overflow: hidden; }
+.wl-card { width: min(400px, 100%); text-align: center; }
+.wl-logo { width: 96px; height: 96px; margin: 0 auto 14px; filter: drop-shadow(0 14px 28px rgba(0,0,0,.5)); }
+.wl-logo svg { width: 100%; height: 100%; display: block; }
+.welcome h1 { font: 700 44px/1 var(--f-sign); margin: 0 0 8px; letter-spacing: -.01em; color: var(--ink); }
+.wl-tag { margin: 0 0 26px; color: var(--ink-2); font-size: 15px; line-height: 1.45; }
+.wl-form { text-align: left; background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 20px 18px 18px; box-shadow: var(--shadow); }
+.wl-submit { width: 100%; min-height: 48px; font-size: 16px; }
+.wl-foot { margin: 16px 0 0; color: var(--ink-3); font-size: 13px; }
+.wl-foot .link { color: var(--ink-2); }

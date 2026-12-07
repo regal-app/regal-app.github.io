@@ -21,6 +21,22 @@
 <body>
   <a class="skip" href="#q">Preskočiť na hľadanie</a>
 
+  <!-- Úvodná obrazovka pre neprihlásených – rovnaká pre všetkých, bez dát z posledného účtu -->
+  <section id="welcome" class="welcome" aria-labelledby="welcome-title" hidden>
+    <div class="wl-card">
+      <div class="wl-logo"><svg viewBox="0 0 512 512" aria-hidden="true"><rect width="512" height="512" rx="112" fill="#24304F"/><g fill="none" stroke="#fff" stroke-width="30"><rect x="96" y="104" width="320" height="304" rx="24"/><path d="M96 210h320M96 310h320M256 104v304"/></g><rect x="282" y="230" width="104" height="60" rx="10" fill="#FFC21A"/></svg></div>
+      <h1 id="welcome-title">Regál</h1>
+      <p class="wl-tag">Kde je zásielka – evidencia uložených zásielok na výdajnom mieste.</p>
+      <form id="welcome-form" class="wl-form" novalidate>
+        <label class="field"><span>Meno alebo e-mail</span><input name="email" type="text" inputmode="email" autocomplete="username" autocapitalize="none" spellcheck="false" required></label>
+        <label class="field"><span>Heslo</span><input name="password" type="password" autocomplete="current-password" minlength="6" required></label>
+        <p class="field-msg error" data-welcome-msg role="alert"></p>
+        <button type="submit" class="btn primary wl-submit">Prihlásiť sa</button>
+      </form>
+      <p class="wl-foot">Prihlasovacie údaje dostaneš od správcu Regálu. <button type="button" class="link" data-welcome-signup>Nový účet e-mailom</button></p>
+    </div>
+  </section>
+
   <nav class="rail" aria-label="Hlavné menu">
     <div class="rail-brand">
       <svg viewBox="0 0 512 512" aria-hidden="true"><rect width="512" height="512" rx="112" fill="#24304F"/><g fill="none" stroke="#fff" stroke-width="30"><rect x="96" y="104" width="320" height="304" rx="24"/><path d="M96 210h320M96 310h320M256 104v304"/></g><rect x="282" y="230" width="104" height="60" rx="10" fill="#FFC21A"/></svg>

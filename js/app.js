@@ -83,8 +83,10 @@ async function start() {
   if (q0) { $('#q').value = q0; runSearch(q0); history.replaceState(null, '', location.pathname); }
   renderSync(store.getStatus());
 
+  bindWelcome();
+  updateWelcome();
+  auth.onSessionChange(() => updateWelcome());
   if (!getConfig().supabaseUrl) openSetup();
-  else if (!auth.getSession()) setTimeout(() => openLogin(), 300);
   store.syncNow({ full: true });
 
   // klávesové skratky: „/“ alebo Ctrl+K = hľadať
@@ -1163,8 +1165,45 @@ function onSyncPill() {
 }
 
 // ======================================================================= prihlásenie a pripojenie
+/** Úvodná obrazovka s logom a prihlásením – kým nie je nikto prihlásený (nevidno mapu ani zásielky posledného účtu). */
+function updateWelcome() {
+  const out = Boolean(getConfig().supabaseUrl) && !auth.getSession();
+  const w = $('#welcome');
+  const was = !w.hidden;
+  w.hidden = !out;
+  document.documentElement.classList.toggle('signed-out', out);
+  if (out && !was) setTimeout(() => { if (!$('dialog[open]')) $('#welcome-form [name=email]').focus(); }, 50);
+  if (!out && $('#login-dialog').open) $('#login-dialog').close();
+}
+function bindWelcome() {
+  const f = $('#welcome-form');
+  const msg = $('[data-welcome-msg]');
+  f.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const email = f.email.value.trim(), password = f.password.value;
+    if (!email || password.length < 6) { setMsg(msg, 'Zadaj meno alebo e-mail a heslo (aspoň 6 znakov).', 'error'); return; }
+    setMsg(msg, 'Prihlasujem…');
+    const btn = $('.wl-submit', f);
+    btn.disabled = true;
+    try {
+      await auth.signIn(email, password);
+      f.reset(); setMsg(msg, '');
+      updateWelcome();
+      toast('Prihlásené. Synchronizujem zásielky.');
+      store.syncNow({ full: true });
+    } catch (err) { setMsg(msg, err.message, 'error'); }
+    finally { btn.disabled = false; }
+  });
+  $('[data-welcome-signup]').addEventListener('click', () => openLoginDialog());
+}
+
 function openLogin() {
   if (!getConfig().supabaseUrl) return openSetup();
+  // neprihlásený → prihlásenie je priamo na úvodnej obrazovke
+  if (!$('#welcome').hidden) { $('#welcome-form [name=email]').focus(); return; }
+  openLoginDialog();
+}
+function openLoginDialog() {
   setMsg($('[data-login-msg]'), '');
   const d = $('#login-dialog');
   if (!d.open) d.showModal();
