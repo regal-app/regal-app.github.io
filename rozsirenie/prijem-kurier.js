@@ -16,11 +16,24 @@
   let names = {};                                              // číslo kuriéra → meno, ktoré si zadal (len v tomto počítači)
   let noneName = '';                                           // kto nosí zásielky bez skenu (kuriér v údajoch nie je) – nastaví si výdajňa
   let namesLoaded = false, learned = {};                       // mená zistené skôr, než sa načítali uložené
-  chrome.storage.local.get(['courierNames', 'noCourierName']).then((r) => {
-    names = { ...(r.courierNames || {}), ...learned };
+  // mená sú v počítači (rýchlo) aj v databáze k účtu (prežijú aktualizáciu / preinštalovanie rozšírenia, platia na každom PC)
+  const askBg = (msg) => new Promise((res) => { try { chrome.runtime.sendMessage(msg, (r) => res(chrome.runtime.lastError ? null : r)); } catch { res(null); } });
+  let syncTimer = null;
+  function syncNames() {
+    chrome.storage.local.set({ courierNames: names, noCourierName: noneName }).catch(() => {});
+    clearTimeout(syncTimer);
+    syncTimer = setTimeout(() => askBg({ type: 'settingsSave', courierNames: names, noCourierName: noneName }), 800);
+  }
+  Promise.all([chrome.storage.local.get(['courierNames', 'noCourierName']).catch(() => ({})), askBg({ type: 'settingsGet' })]).then(([r, srv]) => {
+    const db = srv?.ok ? srv.settings : null;
+    const local = r.courierNames || {};
+    names = { ...local, ...(db?.courier_names || {}), ...learned };                 // databáza má prednosť (zmena na inom PC)
+    if (db?.no_courier_name) noneName = db.no_courier_name;
+    else if (typeof r.noCourierName === 'string') noneName = r.noCourierName;
     namesLoaded = true;
-    if (Object.keys(learned).length) chrome.storage.local.set({ courierNames: names }).catch(() => {});
-    if (typeof r.noCourierName === 'string') noneName = r.noCourierName;
+    const changed = !db || JSON.stringify(names) !== JSON.stringify(db.courier_names || {}) || (noneName || null) !== (db.no_courier_name || null);
+    if (srv?.ok && changed) syncNames();
+    else chrome.storage.local.set({ courierNames: names, noCourierName: noneName }).catch(() => {});
     dirty = true;
   }).catch(() => { namesLoaded = true; });
   /** Zapamätá si meno kuriéra k jeho číslu natrvalo (aby ho ukázal aj na druhý deň). Ručne zadané meno neprepíše. */
@@ -30,7 +43,7 @@
     if (!namesLoaded) { if (!learned[id]) learned[id] = name; return; }
     if (names[id]) return;
     names[id] = name;
-    chrome.storage.local.set({ courierNames: names }).catch(() => {});
+    syncNames();
   }
   const text = (el) => (el?.innerText ?? el?.textContent ?? '').replace(/\s+/g, ' ').trim();
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -548,14 +561,14 @@
       if (v == null) return;
       const n = v.trim().toUpperCase().slice(0, 20);
       if (n) names[id] = n; else delete names[id];
-      chrome.storage.local.set({ courierNames: names }).catch(() => {});
+      syncNames();
       tick(true);
     }));
     body.querySelectorAll('[data-none]').forEach((b) => b.addEventListener('click', () => {
       const v = prompt('Pod akým menom dávať zásielky bez skenu (kuriér pri nich v Balíkove nie je)?', noneName);
       if (v == null) return;
       noneName = v.trim().toUpperCase().slice(0, 20);
-      chrome.storage.local.set({ noCourierName: noneName }).catch(() => {});
+      syncNames();
       tick(true);
     }));
     body.querySelectorAll('[data-check]').forEach((b) => b.addEventListener('click', () => setGroup(groups[+b.dataset.check], true)));

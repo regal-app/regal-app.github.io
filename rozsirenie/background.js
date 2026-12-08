@@ -159,6 +159,18 @@ async function prijemRegal(numbers, since) {
   return { inRegal, recent: (recent || []).filter((r) => !acc.has(r.tracking_number)) };
 }
 
+// ------------------------------------------------------------------ nastavenia účtu (mená kuriérov) – v databáze, aby prežili aktualizáciu rozšírenia
+async function settingsGet() {
+  const rows = await api('/rest/v1/regal_settings?select=courier_names,no_courier_name');
+  return rows?.[0] || null;
+}
+async function settingsSave(courierNames, noCourierName) {
+  const body = { updated_at: new Date().toISOString() };
+  if (courierNames) body.courier_names = courierNames;
+  if (typeof noCourierName === 'string') body.no_courier_name = noCourierName;
+  await api('/rest/v1/regal_settings?on_conflict=user_id', { method: 'POST', body, prefer: 'resolution=merge-duplicates,return=minimal' });
+}
+
 // ------------------------------------------------------------------ záznamy dňa (denný prehľad v Regáli)
 async function logEvent(kind, site, data) {
   if (!['receipt', 'delivery', 'submit'].includes(kind)) throw new Error('Neznámy záznam');
@@ -267,6 +279,8 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
             package_type: p.package_type, is_allegro: p.is_allegro, note: p.note, slot: p.slot ?? null, client_updated_at: new Date().toISOString() } } });
           return reply({ ok: res?.status === 'ok', error: res?.status !== 'ok' ? 'Zásielku sa nepodarilo vrátiť.' : undefined });
         }
+        case 'settingsGet': return reply({ ok: true, settings: await settingsGet() });
+        case 'settingsSave': await settingsSave(msg.courierNames, msg.noCourierName); return reply({ ok: true });
         case 'prijemRegal': return reply({ ok: true, ...(await prijemRegal(msg.numbers, msg.since)) });
         case 'setExpiry': {
           const res = await api('/rest/v1/rpc/regal_set_expiry', { method: 'POST', body: { p_items: (msg.items || []).slice(0, 2000) } });
