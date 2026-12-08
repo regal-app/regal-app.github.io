@@ -146,7 +146,7 @@ function render(day, events, inRegal, released) {
   // výdaje: tá istá zásielka sa ráta raz (posledný záznam)
   const delMap = new Map();
   for (const e of events.filter((x) => x.kind === 'delivery')) delMap.set(`${e.site}:${(e.data?.numbers || []).join(',')}`, e);
-  const deliveries = [...delMap.values()].sort((a, b) => (a.at < b.at ? -1 : 1));
+  const deliveries = [...delMap.values()].sort((a, b) => (a.at < b.at ? 1 : -1));   // najnovšie hore
   const subMap = new Map();
   for (const e of events.filter((x) => x.kind === 'submit')) if (e.data?.number) subMap.set(e.data.number, e);
   const submits = [...subMap.values()].sort((a, b) => (a.at < b.at ? -1 : 1));
