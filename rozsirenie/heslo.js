@@ -1,6 +1,6 @@
 // Regál – jedno políčko na heslo zákazníka, stále hore na Balíkove aj na Packete.
 // 6 znakov = PIN SPS → Balíkovo (Výdaj zákazníkovi, vpíše PIN a ukáže zásielku),
-// 5 znakov = heslo Packety → admin.packeta.com (vpíše do „Zadajte heslo“, ďalej Packeta sama).
+// 5 znakov alebo iba číslice (napr. dlhší kód pri podaní) = Packeta → admin.packeta.com (vpíše do „Zadajte heslo“, ďalej Packeta sama).
 // Výdaj vždy potvrdzuje používateľ.
 (() => {
   if (window.top !== window || window.__regalHeslo) return;
@@ -13,7 +13,8 @@
   const site = isPacketa ? 'packeta' : 'sps';
   const clean = (s) => String(s || '').replace(/\s+/g, '');
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const targetOf = (pin) => (pin.length === SPS_LEN ? 'sps' : pin.length === PACKETA_LEN ? 'packeta' : null);
+  // iba číslice (5–14) = kód Packety (aj dlhšie čísla pri podaní); SPS PIN nikdy nie je iba z číslic
+  const targetOf = (pin) => (/^\d{5,14}$/.test(pin) ? 'packeta' : pin.length === SPS_LEN ? 'sps' : pin.length === PACKETA_LEN ? 'packeta' : null);
   let packetaHome = 'https://admin.packeta.com/';
   // „Enter = vydať“: iba pri zásielke, ktorá sa ukázala po hesle z tohto políčka
   const ARM_DELAY = 900;                      // Enter na vydanie až chvíľu po načítaní (ochrana pred dvojitým Enterom)
@@ -179,7 +180,7 @@
     .to.arm .go { color: #4CC79A; font-weight: 800; } .cod { color: #FFC21A; }
     .shake { animation: sh .3s; } @keyframes sh { 25% { transform: translateX(-4px); } 75% { transform: translateX(4px); } }
   </style>
-  <div class="bar" title="Heslo zákazníka: 6 znakov = SPS (Balíkovo), 5 znakov = Packeta. Enter = vyhľadať.">
+  <div class="bar" title="Heslo zákazníka: 6 znakov = SPS (Balíkovo), 5 znakov alebo len číslice = Packeta. Enter = vyhľadať.">
     <span class="grip" data-grip title="Potiahni a presuň">⋮⋮</span><svg class="logo" viewBox="0 0 32 32" aria-hidden="true"><rect x="3" y="4" width="26" height="24" rx="3" fill="none" stroke="#fff" stroke-width="2.6"/><path d="M3 13h26M3 21h26M16 4v24" stroke="#fff" stroke-width="2.6"/><rect x="18.5" y="14.8" width="8" height="4.6" rx="1" fill="#FFC21A"/></svg><b>Heslo</b>
     <slot></slot>
     <span class="to" data-to></span>
@@ -191,7 +192,7 @@
   inp.setAttribute('data-in', '');
   inp.setAttribute('autocomplete', 'off');
   inp.setAttribute('spellcheck', 'false');
-  inp.setAttribute('aria-label', 'Heslo zákazníka – 5 znakov Packeta, 6 znakov SPS');
+  inp.setAttribute('aria-label', 'Heslo zákazníka – 5 znakov alebo len číslice Packeta, 6 znakov SPS');
   inp.maxLength = 14;
   inp.placeholder = 'heslo';
   const INP_CSS = 'all: initial; box-sizing: border-box; display: inline-block; width: 150px; height: 32px; margin: 0; padding: 0 10px; border-radius: 8px; '
@@ -230,7 +231,7 @@
     const pin = clean(inp.value);
     if (!pin) { confirmArmed(); return; }
     const t = targetOf(pin);
-    if (!t) { flash(`Heslo má ${PACKETA_LEN} znakov (Packeta) alebo ${SPS_LEN} (SPS) – toto má ${pin.length}.`, 'err'); return; }
+    if (!t) { flash(`Heslo má ${PACKETA_LEN} znakov alebo len číslice (Packeta), ${SPS_LEN} znakov (SPS) – toto má ${pin.length}.`, 'err'); return; }
     inp.value = '';
     if (t === site) { apply(pin); flash(`→ ${NAME[t]} ✓`, 'ok'); return; }
     try {
