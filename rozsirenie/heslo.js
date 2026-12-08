@@ -77,14 +77,14 @@
       if (!v?.ready) return null;
       const cod = v.cash > 0;
       return { key: `sps:${v.number}`, cod,
-        text: `SPS · ${esc(shortNum(v.number))} · ${cod ? `<b class="cod">dobierka ${money(v.cash)} – vybral si?</b>` : 'bez dobierky'}`,
+        text: `SPS · ${esc(shortNum(v.number))} · ${cod ? `<span class="cod">dobierka <b class="amt">${money(v.cash)}</b> – vybral si?</span>` : 'bez dobierky'}`,
         go: () => window.__regalVydaj.confirm() };
     }
     const m = packetaModal();
     if (!m) return null;
     const n = m.nums.length || 1;
     return { key: `pk:${m.nums.join(',') || 'okno'}`, cod: !m.paid,
-      text: `Packeta · ${n} ${plural(n)} · ${m.paid ? 'zaplatené' : `<b class="cod">na úhradu ${esc(m.due)} – vybral si?</b>`}`,
+      text: `Packeta · ${n} ${plural(n)} · ${m.paid ? 'zaplatené' : `<span class="cod">na úhradu <b class="amt">${esc(m.due)}</b> – vybral si?</span>`}`,
       go: () => { m.btn.click(); logPacketa(m); return true; } };
   }
   /** Výdaj na Packete do denného prehľadu Regálu – keď okno výdaja do 4 s zmizne (výdaj prešiel). */
@@ -177,7 +177,7 @@
     .ok { color: #4CC79A; font-weight: 700; } .err { color: #FF8A8A; font-weight: 600; white-space: normal; max-width: 260px; }
     .bar.armed { box-shadow: 0 0 0 3px #2FA77B, 0 14px 32px -12px rgba(0,0,0,.7); }
     .to.arm { color: #EEF1F7; white-space: normal; max-width: 430px; line-height: 1.3; }
-    .to.arm .go { color: #4CC79A; font-weight: 800; } .cod { color: #FFC21A; }
+    .to.arm .go { color: #4CC79A; font-weight: 800; } .cod { color: #FFC21A; } .to b.amt { color: #FF4D4D; font-weight: 800; font-size: inherit; }
     .shake { animation: sh .3s; } @keyframes sh { 25% { transform: translateX(-4px); } 75% { transform: translateX(4px); } }
   </style>
   <div class="bar" title="Heslo zákazníka: 6 znakov = SPS (Balíkovo), 5 znakov alebo len číslice = Packeta. Enter = vyhľadať.">
