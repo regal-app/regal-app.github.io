@@ -381,7 +381,8 @@
     return d.getTime();
   }
   const checkCandidates = () => pinList.filter((x) => x.number && x.status !== 'dismissed');
-  const checkDue = () => pinCheck.lastDone < lastMondayMorning() && checkCandidates().length > 0;
+  // automatická pondelková kontrola je vypnutá – kontrola sa spúšťa ručne v okne „Na vrátenie“ na Aktuálnom stave skladu
+  const checkDue = () => false && pinCheck.lastDone < lastMondayMorning() && checkCandidates().length > 0;
   async function loadCheck() { try { pinCheck = (await chrome.storage.local.get('pinCheck')).pinCheck || { lastDone: 0 }; } catch { /* nevadí */ } }
   async function finishCheck(keepNumbers = []) {
     pinCheck = { lastDone: Date.now() };
@@ -555,17 +556,63 @@
       .n .w { font-size: 11.5px; color: #7F8AA6; }
       .d { color: #FF8A8A; font-weight: 800; font-size: 13px; white-space: nowrap; }
       .foot { padding: 7px 12px; font-size: 11.5px; color: #7F8AA6; border-top: 1px solid #26314D; }
-      .mini .list, .mini .foot { display: none; }
+      .mini .list, .mini .foot, .mini .chk { display: none; }
+      .chk { border-top: 1px solid #26314D; padding: 8px 12px; font-size: 12.5px; color: #A3ADC4; max-height: 40vh; overflow: auto; }
+      .btn { display: inline-block; padding: 6px 10px; border-radius: 8px; background: #1A2440; color: #EEF1F7; font-weight: 700; font-size: 12.5px; cursor: pointer; border: 1px solid #2C3A5E; }
+      .btn:hover { background: #22305A; } .btn.primary { background: #FFC21A; color: #16203A; border-color: #FFC21A; }
+      .chk .row { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
+      .chk .it { padding: 6px 0; border-bottom: 1px solid #162039; } .chk .it:last-child { border-bottom: 0; }
+      .chk .ok { color: #4CC79A; font-weight: 700; } .chk .warn { color: #FFC21A; font-weight: 700; }
+      .chk .pin { font: 700 13px ui-monospace, Consolas, monospace; color: #EEF1F7; background: #1A2440; padding: 0 5px; border-radius: 4px; }
+      .empty { padding: 8px 12px; font-size: 12.5px; color: #4CC79A; }
     </style><div class="card"><div class="head" data-tog><b>Na vrátenie</b><span class="cnt" data-cnt>0</span><span class="sp"></span><span class="x" data-min title="Zbaliť / rozbaliť">▾</span><span class="x" data-close title="Skryť">×</span></div>
-      <div class="list" data-list></div><div class="foot">Poradie ako v Aktuálnom stave skladu · miesto podľa Regálu</div></div>`;
+      <div class="list" data-list></div><div class="foot">Poradie ako v Aktuálnom stave skladu · miesto podľa Regálu</div>
+      <div class="chk" data-chk></div></div>`;
     retRoot.querySelector('[data-close]').addEventListener('click', (e) => { e.stopPropagation(); retHidden = true; sessionStorage.setItem('regal-ret-hidden', '1'); retHost.remove(); });
+    retRoot.querySelector('[data-chk]').addEventListener('click', async (e) => {
+      const b = e.target.closest('[data-act]');
+      if (!b) return;
+      const a = b.dataset.act, v = b.dataset.v;
+      if (a === 'run') { pinChk = { at: Date.now(), result: null }; }
+      else if (a === 'fix') { pinChk = null; resumePin(v); return; }
+      else if (a === 'keep') { await markPin(v, 'dismissed'); }
+      else if (a === 'done') { await finishCheck((pinChk?.result?.flagged || [])); pinChk = { done: true }; }
+      else if (a === 'close') { pinChk = null; }
+      retUpdate(true).catch(() => {});
+    });
     retRoot.querySelector('[data-tog]').addEventListener('click', () => { retMini = !retMini; retRoot.querySelector('.card').classList.toggle('mini', retMini); retRoot.querySelector('[data-min]').textContent = retMini ? '▸' : '▾'; });
   }
-  async function retUpdate() {
+  // ručná kontrola PIN-ov: zásielky, pri ktorých si zadal PIN a ktoré sú stále v sklade SPS (nezabudol si odkliknúť vydanie?)
+  let pinChk = null;                 // null | { at, result } | { done: true }
+  const stockAcc = new Set();        // čísla na výdaj v sklade – zbierané počas posúvania zoznamu
+  let stockSince = 0;
+  function chkHtml() {
+    if (!pinChk) return `<div class="row" style="margin-top:0"><span class="btn" data-act="run" title="Porovná zásielky, pri ktorých si zadával PIN, so skladom SPS">Kontrola PIN-ov</span></div>`;
+    if (pinChk.done) return `<span class="ok">Hotovo ✓ – staré PIN-y zmazané.</span> <div class="row"><span class="btn" data-act="close">Zavrieť</span></div>`;
+    const r = pinChk.result;
+    if (!r) return 'Porovnávam PIN-y so skladom… (posuň zoznam až dole, nech sa načíta celý)';
+    const flagged = r.flagged.map((n) => pinList.find((x) => x.number === n)).filter((x) => x && x.status !== 'dismissed');
+    const n = (k, a, b, c) => (k === 1 ? a : k < 5 ? b : c);
+    return `<b style="color:#EEF1F7">Kontrola PIN-ov</b> · porovnané ${r.checked} ${n(r.checked, 'zásielka', 'zásielky', 'zásielok')} s PIN-om, v sklade ${r.stock}
+      ${flagged.length ? `<div class="warn" style="margin-top:6px">Stále v sklade SPS – vydal si ich?</div>${flagged.map((x) => `<div class="it">
+          <div><b style="color:#EEF1F7">${esc(x.number.slice(0, -5))}<span style="color:#FFC21A">${esc(x.number.slice(-5))}</span></b></div>
+          <div>${esc(when(x.at))} · PIN <span class="pin">${esc(x.pin)}</span>${x.status === 'delivered' ? ' · potvrdenie sa asi nepodarilo' : ''}</div>
+          <div class="row"><span class="btn primary" data-act="fix" data-v="${esc(x.pin)}">Dokončiť výdaj</span><span class="btn" data-act="keep" data-v="${esc(x.number)}">Nevydaná, ostáva</span></div></div>`).join('')}`
+        : '<div class="ok" style="margin-top:6px">Všetko sedí ✓ – nič nečaká na odkliknutie.</div>'}
+      <div class="row"><span class="btn${flagged.length ? '' : ' primary'}" data-act="done">Hotovo – zmazať staré PIN-y</span><span class="btn" data-act="close">Zavrieť</span></div>`;
+  }
+  async function retUpdate(force) {
     if (!isTop) return;
-    if (!isStockPage() || retHidden) { retHost?.remove(); return; }
+    if (!isStockPage()) { retHost?.remove(); stockAcc.clear(); stockSince = 0; return; }
+    if (!stockSince) stockSince = Date.now() - 10000;
+    for (const n of stockNumbers(stockSince)) stockAcc.add(n);
+    if (pinChk && !pinChk.done && !pinChk.result && Date.now() - pinChk.at > 2500 && (stockAcc.size || Date.now() - pinChk.at > 12000)) {
+      await loadPins();
+      const cands = checkCandidates();
+      pinChk.result = { stock: stockAcc.size, checked: cands.length, flagged: cands.filter((x) => stockAcc.has(x.number)).map((x) => x.number) };
+    }
+    if (retHidden) { retHost?.remove(); return; }
     const expired = [...expAcc].filter(([, d]) => d < 0);
-    if (!expired.length) { retHost?.remove(); return; }
     const nums = expired.map(([n]) => n);
     const sig = nums.join(',');
     if (sig !== retSig) {
@@ -575,7 +622,9 @@
     }
     retEnsure();
     retRoot.querySelector('[data-cnt]').textContent = expired.length;
-    retRoot.querySelector('[data-list]').innerHTML = expired.map(([n, d], i) => {
+    const chk = chkHtml();
+    if (force || retRoot.querySelector('[data-chk]').dataset.sig !== chk) { retRoot.querySelector('[data-chk]').innerHTML = chk; retRoot.querySelector('[data-chk]').dataset.sig = chk; }
+    retRoot.querySelector('[data-list]').innerHTML = !expired.length ? '<div class="empty">Žiadne zásielky po lehote ✓</div>' : expired.map(([n, d], i) => {
       const p = retPlace(retPlaces[n]);
       return `<div class="r"><span class="i">${i + 1}.</span><span class="pl ${p.cls}">${esc(p.big)}</span>
         <span class="n"><div class="num">${esc(n.slice(0, -5))}<b>${esc(n.slice(-5))}</b></div><div class="w">${esc(p.txt)}</div></span>
