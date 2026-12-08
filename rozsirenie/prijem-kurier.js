@@ -335,8 +335,8 @@
   }
 
   // ---------------------------------------------------------------- heslo kuriéra v okne „Potvrdenie zásielok od kuriéra“
-  let pwds = {};               // číslo kuriéra → heslo (len v tomto počítači)
-  chrome.storage.local.get('courierPasswords').then((r) => { pwds = r.courierPasswords || {}; }).catch(() => {});
+  // heslá kuriérov sa NEPAMÄTAJÚ ani nevypĺňajú (heslo vždy píše človek) – staré uložené heslá zmažeme
+  chrome.storage.local.remove('courierPasswords').catch(() => {});
   const MODAL_RE = /potvrdenie\s+z[aá]sielok\s+od\s+kuri[eé]ra/i;
   const visibleEl = (el) => el && el.getClientRects().length > 0;
   function courierModal() {
@@ -366,24 +366,8 @@
       ...[...document.querySelectorAll('mat-option, .mat-option, .mat-mdc-option, [role="option"]')].map((o) => o.textContent || '')];
     for (const t of texts) for (const [, id, name] of String(t).matchAll(PAIR_RE)) learnName(id, name);
   }
-  let filledFor = null;
-  function fillCourierPassword() {
-    const cm = courierModal();
-    if (!cm?.pw) { filledFor = null; return; }
-    if (!cm.pw.dataset.regalWatch) {
-      cm.pw.dataset.regalWatch = '1';
-      cm.pw.addEventListener('input', (e) => { if (e.isTrusted) cm.pw.dataset.regalFilled = ''; });
-    }
-    learnFromModal(cm);
-    if (!courierChosen(cm.courier)) return;
-    const key = courierKey(cm.courier);
-    if (filledFor === key) return;
-    const ours = cm.pw.dataset.regalFilled === '1';
-    if (pwds[key] && (!cm.pw.value || ours)) { setVal(cm.pw, pwds[key]); cm.pw.dataset.regalFilled = '1'; }
-    else if (ours) { setVal(cm.pw, ''); cm.pw.dataset.regalFilled = ''; }
-    filledFor = key;
-  }
-  setInterval(() => { if (onPage()) fillCourierPassword(); }, 400);
+  // z okna výberu kuriéra si berieme iba mená kuriérov (nie heslo)
+  setInterval(() => { if (!onPage()) return; const cm = courierModal(); if (cm) learnFromModal(cm); }, 400);
 
   // ---------------------------------------------------------------- záznam príjmu do denného prehľadu
   let pendingReceipt = null;
@@ -396,7 +380,6 @@
     const cm = courierModal();
     if (!cm?.confirm || !cm.confirm.contains(e.target)) return;
     const chosen = courierChosen(cm.courier);
-    if (chosen && cm.pw?.value) { pwds[courierKey(cm.courier)] = cm.pw.value; chrome.storage.local.set({ courierPasswords: pwds }).catch(() => {}); }
     rows().forEach(note);                 // zaškrtnutie tesne pred „Potvrdiť“ (posledná kontrola mohla byť skôr)
     const all = [...known.values()];
     const numbers = all.filter((r) => r.checked).map((r) => r.number);
@@ -550,7 +533,7 @@
       ${groups.map((g, i) => `<div class="g"><span class="t">${g.label} · ${g.items.length} ${plural(g.items.length)}${g.extra}</span>
         <span class="n">${g.items.filter((r) => r.checked).length}/${g.items.length}</span>
         <span class="btn primary" data-check="${i}">Zaškrtnúť</span><span class="btn" data-uncheck="${i}">Zrušiť</span></div>`).join('') || '<div class="note">V zozname nie sú žiadne zásielky.</div>'}
-      <div class="note" data-status>Potom klikni <b>Prijať</b> a vyber kuriéra – heslo sa vyplní samo (prvýkrát ho napíš, zapamätá sa). Nakoniec <b>Potvrdiť</b>.</div>`;
+      <div class="note" data-status>Potom klikni <b>Prijať</b>, vyber kuriéra a napíš jeho heslo. Nakoniec <b>Potvrdiť</b>.</div>`;
     body.querySelector('[data-scan-only]')?.addEventListener('click', () => {
       if (!reg || reg.error) return;
       applyChecks((n) => reg.inRegal.has(n), 'Zaškrtávam naskenované…');
