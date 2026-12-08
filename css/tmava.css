@@ -429,3 +429,6 @@ html.signed-out body { overflow: hidden; }
 /* mobil: namiesto „+“ hore (to isté je dole „Skenovať a pridať“) ikona Pomoc; na počítači ostáva „Pridať zásielku“ */
 .help-btn { display: none; }
 @media (max-width: 899px) { #add-btn { display: none !important; } .help-btn { display: inline-grid; } }
+
+.pg-courier-sum { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+.pg-courier-sum .pg-flag { font-size: .95rem; }

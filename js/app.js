@@ -317,16 +317,14 @@ function renderPrijem() {
   const sizeTxt = { s: 'malá', m: 'stredná', l: 'veľká' };
   const LOC_ORDER = locOrder();
   const counts = Object.fromEntries(LOC_ORDER.map(([k]) => [k, placed.filter((p) => p.location === k).length]));
-  const recHtml = receipts.length ? receipts.map((r) => {
-    const nums = r.data?.numbers || [], miss = r.data?.missing || [], extra = r.data?.extra || [];
-    const ok = !miss.length && !extra.length;
-    return `<article class="pg-card">
-      <div class="pg-rc-head"><b>${esc(hm(r.at))}</b><span>${esc(r.data?.courier || 'kuriér')}</span><span class="muted">${nums.length} ${nums.length === 1 ? 'zásielka' : nums.length < 5 ? 'zásielky' : 'zásielok'}</span>
-        <span class="pg-flag ${ok ? 'ok' : 'warn'}">${ok ? 'sedelo so skenom' : `${miss.length ? `chýbalo ${miss.length}` : ''}${miss.length && extra.length ? ' · ' : ''}${extra.length ? `navyše ${extra.length}` : ''}`}</span></div>
-      ${miss.length ? `<p class="pg-sub warn">Neboli naskenované do Regálu (ostali neprijaté):</p><div class="pg-nums">${miss.map((n) => `<code>${esc(formatNumber(n))}</code>`).join('')}</div>` : ''}
-      ${extra.length ? `<p class="pg-sub">Naskenované, ale neboli na zozname kuriéra:</p><div class="pg-nums">${extra.map((n) => `<code>${esc(formatNumber(n))}</code>`).join('')}</div>` : ''}
-    </article>`;
-  }).join('') : `<p class="muted">${today.delivered == null ? 'Načítavam…' : 'Dnes zatiaľ žiadny príjem od kuriéra (zapisuje ho rozšírenie po „Potvrdiť“ na Balíkove).'}</p>`;
+  // príjmy od kuriérov: iba koľko od koho prišlo (bez hlásenia chýb – chýbajúce / navyše sa tu neukazujú)
+  const zas = (n) => `${n} ${n === 1 ? 'zásielka' : n > 1 && n < 5 ? 'zásielky' : 'zásielok'}`;
+  const byCourier = new Map();
+  for (const r of receipts) { const c = r.data?.courier || 'kuriér'; byCourier.set(c, (byCourier.get(c) || 0) + (r.data?.numbers || []).length); }
+  const recHtml = receipts.length ? `<article class="pg-card">
+      <div class="pg-courier-sum">${[...byCourier].map(([c, n]) => `<span class="pg-flag ok"><b>${esc(c)}</b> · ${zas(n)}</span>`).join('')}</div>
+      <ul class="pg-list">${receipts.map((r) => `<li class="pg-rc-head"><b>${esc(hm(r.at))}</b><span>${esc(r.data?.courier || 'kuriér')}</span><span class="muted">${zas((r.data?.numbers || []).length)}</span></li>`).join('')}</ul>
+    </article>` : `<p class="muted">${today.delivered == null ? 'Načítavam…' : 'Dnes zatiaľ žiadny príjem od kuriéra (zapisuje ho rozšírenie po „Potvrdiť“ na Balíkove).'}</p>`;
   const groups = LOC_ORDER.filter(([k]) => counts[k]).map(([k, label]) => `<section class="pg-card"><h3><i class="lg2 lg2-${k}"></i>${label} <span class="muted">${counts[k]}</span></h3>
     <ul class="pg-list">${placed.filter((p) => p.location === k).map((p) => {
       const r = inReceipt.get(p.tracking_number);
@@ -339,7 +337,7 @@ function renderPrijem() {
       <div class="pg-tile"><small>Dnes uložené</small><b>${placed.length}</b><span>${LOC_ORDER.map(([k, l]) => `${l} ${counts[k]}`).join(' · ')}</span></div>
       <div class="pg-tile"><small>Od kuriérov (Balíkovo)</small><b>${today.received ?? '–'}</b><span>${receipts.length} ${receipts.length === 1 ? 'príjem' : receipts.length < 5 && receipts.length ? 'príjmy' : 'príjmov'}</span></div>
     </div>
-    <h3 class="pg-h">Kontrola s príjmom od kuriéra</h3>${recHtml}
+    <h3 class="pg-h">Od kuriérov</h3>${recHtml}
     <h3 class="pg-h">Uložené dnes</h3>${groups || '<p class="muted">Dnes zatiaľ nič uložené.</p>'}`;
   $$('[data-page] .pg-row').forEach((b) => b.addEventListener('click', () => { showView('map'); $('#q').value = b.dataset.n; runSearch(b.dataset.n); }));
 }
@@ -384,7 +382,7 @@ function renderNavod() {
     <p class="nv-lead">Regál ukazuje, kde na výdajnom mieste leží ktorá zásielka. Zásielky sa ukladajú mobilom alebo skenerom, vydávajú sa na počítači cez Balíkovo (SPS) a Packetu s pomocou rozšírenia Regál v prehliadači.</p>
     <h3 class="pg-h">Príjem od kuriéra</h3>
     ${step(1, 'Naskenuj a ulož zásielky', `<p>Na mobile <b>Skenovať a pridať</b> → naskenuj kód → ťukni na miesto na mape (${esc(floorWords('polica'))}). Pri balíkoch mimo políc vyber veľkosť <b>Malá / Stredná / Veľká</b>.</p><p>Ak dostane balík číslo, Regál ho ukáže – napíš ho fixkou na balík. Väčšie množstvo naraz: skenerom a na počítači <b>Zo skenera</b>.</p>`, 'phone')}
-    ${step(2, 'Potvrď príjem na Balíkove', '<p>Otvor <b>Príjem od kuriéra</b>. Rozšírenie samo zaškrtne zásielky, ktoré sú v Regáli, a ukáže, čo chýba (červená) alebo čo je navyše. Vyber kuriéra a klikni <b>Potvrdiť</b>.</p><p>Výsledok kontroly ostane uložený v menu <b>Dnešný príjem</b>.</p>', 'receipt')}
+    ${step(2, 'Potvrď príjem na Balíkove', '<p>Otvor <b>Príjem od kuriéra</b>. Rozšírenie samo zaškrtne zásielky, ktoré sú v Regáli, a ukáže, čo chýba (červená) alebo čo je navyše. Vyber kuriéra a klikni <b>Potvrdiť</b>.</p><p>Koľko prišlo od ktorého kuriéra, uvidíš v menu <b>Dnešný príjem</b>.</p>', 'receipt')}
     <h3 class="pg-h">Výdaj zákazníkovi</h3>
     ${step(3, 'Zadaj heslo od zákazníka', '<p>Tmavé políčko <b>Heslo</b> je stále na Balíkove aj na Packete. Napíš heslo a stlač <b>Enter</b>: 6 znakov otvorí výdaj SPS, 5 znakov alebo číslo iba z číslic (aj dlhšie, napr. pri podaní) Packetu.</p>', 'heslo')}
     ${step(4, 'Nájdi balík a vydaj', '<p>Regál ukáže, kde zásielka leží – miesto svieti na mape a zobrazí sa veľká karta. Pri dobierke vyber hotovosť. Ďalší <b>Enter</b> zásielku vydá a Regál ju sám odstráni z mapy.</p><p>Keď si zásielku vydal inak a v Regáli ostala, daj pri nej <b>Vydaná</b>.</p>', 'found')}

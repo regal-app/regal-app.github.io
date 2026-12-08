@@ -174,15 +174,12 @@ function render(day, events, inRegal, released) {
     return `<div><code>${esc(fmtNum(n))}</code>${p}</div>`;
   };
   const receiptHtml = receipts.length ? receipts.map((e) => {
-    const nums = e.data?.numbers || [], miss = e.data?.missing || [], extra = e.data?.extra || [];
+    // iba koľko prišlo od kuriéra (bez hlásenia chýbajúcich / navyše)
+    const nums = e.data?.numbers || [];
     return `<details class="rc"${receipts.length === 1 ? ' open' : ''}>
       <summary><span class="t">${esc(hm(e.at))}</span><span class="c">${esc(e.data?.courier || 'kuriér')}</span>
-        <span>${nums.length} ${plural(nums.length, 'zásielka', 'zásielky', 'zásielok')}</span>
-        ${miss.length ? `<span class="flag miss">chýbalo ${miss.length}</span>` : ''}${extra.length ? `<span class="flag extra">navyše ${extra.length}</span>` : ''}
-        ${!miss.length && !extra.length ? '<span class="flag ok">sedelo so skenom</span>' : ''}</summary>
+        <span>${nums.length} ${plural(nums.length, 'zásielka', 'zásielky', 'zásielok')}</span></summary>
       <div class="nums">${nums.map(numRow).join('')}</div>
-      ${miss.length ? `<div class="sub miss">Chýbali v Regáli (neprijaté)</div><div class="nums">${miss.map((n) => `<div><code>${esc(fmtNum(n))}</code></div>`).join('')}</div>` : ''}
-      ${extra.length ? `<div class="sub extra">Naskenované, ale neboli na zozname</div><div class="nums">${extra.map(numRow).join('')}</div>` : ''}
     </details>`;
   }).join('') : `<div class="empty">${today ? 'Dnes zatiaľ žiadny príjem od kuriéra.' : 'V tento deň žiadny príjem od kuriéra.'}</div>`;
 
