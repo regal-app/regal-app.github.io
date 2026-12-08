@@ -15,7 +15,13 @@ let recent = [];                  // posledné vytlačené v tomto okne
 let busy = false, lastOk = 0, lastErr = '';
 
 export { labelHtml };
-const frame = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+// Počká na vykreslenie štítka. Zmenšené (minimalizované) okno nevykresľuje – requestAnimationFrame
+// vtedy nepríde a tlač by čakala, kým sa okno otvorí. Preto najneskôr po 200 ms ide tlač aj tak.
+const frame = () => new Promise((r) => {
+  let done = false; const go = () => { if (!done) { done = true; r(); } };
+  requestAnimationFrame(() => requestAnimationFrame(go));
+  setTimeout(go, 200);
+});
 async function printLabel(code, caption) {
   area.innerHTML = labelHtml(code, caption);
   await frame();
