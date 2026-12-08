@@ -35,6 +35,7 @@ REGÁL – rozšírenie pre Microsoft Edge (funguje aj v Google Chrome)
     „Posledné PIN-y“ v okienku a v ikone Regál.
   • Okno „Na vrátenie“ (stránka „Aktuálny stav skladu“, vpravo dole): expirované
     zásielky (mínus dni) v poradí ako na Balíkove a ich miesto v Regáli.
+    „Odstrániť“ pri zásielke ju vyberie z Regálu (vrátená / odovzdaná), „Späť“ ju vráti.
   • Kontrola PIN-ov (ručne, v tom istom okne tlačidlo „Kontrola PIN-ov“): porovná
     zásielky, pri ktorých si zadal PIN, so skladom SPS a ukáže tie, ktoré tam ešte
     sú (nezabudol si odkliknúť vydanie?): „Dokončiť výdaj“ alebo „Nevydaná, ostáva“.
