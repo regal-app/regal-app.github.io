@@ -174,6 +174,7 @@ function bindStatic() {
   state.initPhoto = () => setPhoto(localStorage.getItem('regal.showPhoto') !== '0');
   $('[data-edit-zones]').addEventListener('click', () => { if (state.place) cancelPlacement(); startCalibration(state.calibGroup && state.calibGroup !== 'A' ? state.calibGroup : AREA_KEYS.find((k) => hasArea(k)) || Object.keys(SHELF_GROUPS)[0]); });
 
+  $('#help-btn')?.addEventListener('click', () => showView('navod'));
   $$('.bottom-nav [data-nav]').forEach((b) => b.addEventListener('click', async () => {
     const a = b.dataset.nav;
     if (a === 'search') { $('#q').focus({ preventScroll: false }); window.scrollTo({ top: 0, behavior: 'smooth' }); }

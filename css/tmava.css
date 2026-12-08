@@ -425,3 +425,7 @@ html.signed-out body { overflow: hidden; }
 .wl-foot .link { color: var(--ink-2); }
 @media (max-width: 480px) { .wl-card { padding: 28px 20px 22px; } }
 @media (max-aspect-ratio: 3/4) { .wl-map { width: 330%; left: -10%; right: auto; } }
+
+/* mobil: namiesto „+“ hore (to isté je dole „Skenovať a pridať“) ikona Pomoc; na počítači ostáva „Pridať zásielku“ */
+.help-btn { display: none; }
+@media (max-width: 899px) { #add-btn { display: none !important; } .help-btn { display: inline-grid; } }
