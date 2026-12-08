@@ -6,7 +6,7 @@
 // NIKDY sem nevkladaj service_role kľúč.
 // ---------------------------------------------------------------
 
-export const APP_VERSION = '1.2.6';
+export const APP_VERSION = '1.2.7';
 
 const BUILT_IN = {
   supabaseUrl: 'https://pudvswjifctcskujrzlr.supabase.co',          // projekt balik-evidencia-zasielok
@@ -134,3 +134,6 @@ export const DEFAULT_PHOTO = null;
 export const REQUEST_TIMEOUT_MS = 15000;
 export const SYNC_INTERVAL_MS = 25000;
 export const FULL_RECONCILE_MS = 15 * 60 * 1000;
+
+// Pomoc a kontakt (stránka Pomoc v Regáli a okno rozšírenia). E-mail doplní správca (prázdny = nezobrazí sa).
+export const HELP_CONTACT = { name: 'Tomáš Janderla', tel: '0908 136 046', telHref: '+421908136046', mail: '', hours: 'nonstop' };

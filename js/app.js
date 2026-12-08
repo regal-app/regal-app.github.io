@@ -7,7 +7,7 @@ import { VideoWorkshop } from './video.js';
 import { parseImportFile } from './importer.js';
 import { recognize, normalize, formatNumber, getCustomFormats, saveCustomFormats } from './tracking.js';
 import { locate, defaultZones, displayPoint, AREA_LABELS } from './geometry.js';
-import { getConfig, saveConfig, LOCATIONS, PACKAGE_TYPES, APP_VERSION, SHELF_GROUPS, DEFAULT_PHOTO, hasArea, areaName, isCustomArea, sectorList, AREA_KEYS, onLayoutChange } from './config.js';
+import { getConfig, saveConfig, LOCATIONS, PACKAGE_TYPES, APP_VERSION, HELP_CONTACT, SHELF_GROUPS, DEFAULT_PHOTO, hasArea, areaName, isCustomArea, sectorList, AREA_KEYS, onLayoutChange } from './config.js';
 import { serialSupported, readScanner, clearScannerIfUnchanged, OPTICON_VID } from './opn.js';
 import { planImport, placeText, gridPoint } from './scanimport.js';
 import { readLabelPhoto, queueLabel, waitPrinted } from './label.js';
@@ -357,11 +357,29 @@ const NV = {
   day: `<g font-family="Barlow,sans-serif"><rect x="10" y="16" width="56" height="42" rx="8" fill="#141C2F" stroke="#232D46"/><text x="20" y="32" font-size="8" fill="#A3ADC4">PRIJATÉ</text><text x="20" y="50" font-size="16" font-weight="700" fill="#EEF1F7">24</text><rect x="72" y="16" width="56" height="42" rx="8" fill="#141C2F" stroke="#232D46"/><text x="82" y="32" font-size="8" fill="#A3ADC4">VYDANÉ</text><text x="82" y="50" font-size="16" font-weight="700" fill="#EEF1F7">19</text><rect x="134" y="16" width="56" height="42" rx="8" fill="#141C2F" stroke="#232D46"/><text x="144" y="32" font-size="8" fill="#A3ADC4">PODANÉ</text><text x="144" y="50" font-size="16" font-weight="700" fill="#EEF1F7">3</text><rect x="10" y="66" width="180" height="42" rx="8" fill="#1E2740"/><text x="20" y="84" font-size="9" fill="#A3ADC4">Hotovosť od posledného výberu</text><text x="20" y="100" font-size="15" font-weight="700" fill="#FFC21A">412,30 €</text><rect x="120" y="80" width="62" height="20" rx="6" fill="#FFC21A"/><text x="151" y="94" text-anchor="middle" font-size="9" font-weight="700" fill="#16203A">SPS vybralo</text></g>`,
   sync: `<rect x="30" y="40" width="140" height="36" rx="18" fill="#141C2F" stroke="#232D46" stroke-width="2"/><circle cx="52" cy="58" r="6" fill="#2FA77B"/><text x="66" y="62" font-family="Barlow,sans-serif" font-size="12" fill="#EEF1F7">Synchronizované</text><path d="M100 92a14 14 0 1 1 10-4" stroke="#FFC21A" stroke-width="3" fill="none" stroke-linecap="round"/><path d="M112 82l-2 7-7-2" stroke="#FFC21A" stroke-width="3" fill="none" stroke-linecap="round"/><text x="128" y="98" font-family="Barlow,sans-serif" font-size="10" fill="#A3ADC4">F5</text>`,
 };
+function helpCard() {
+  const H = HELP_CONTACT;
+  const user = auth.getUser?.();
+  const acc = user?.email ? auth.displayLogin(user.email) : 'neprihlásený';
+  const info = `Regál – problém (účet ${acc}, Regál ${APP_VERSION}, ${new Date().toLocaleString('sk-SK')}): `;
+  const mailHref = H.mail ? `mailto:${H.mail}?subject=${encodeURIComponent(`Regál – problém (${acc})`)}&body=${encodeURIComponent(`Čo sa stalo:\n\n\n---\n${info}\n${navigator.userAgent}`)}` : '';
+  return `<article class="pg-card help">
+    <h3>Pomoc a kontakt</h3>
+    <p>Keď niečo nejde alebo si nevieš rady, ozvi sa – <b>${esc(H.hours)}</b>.</p>
+    <div class="help-c"><span class="help-n">${esc(H.name)}</span>
+      <a class="btn primary" href="tel:${H.telHref}">📞 ${esc(H.tel)}</a>
+      <a class="btn" href="sms:${H.telHref}?body=${encodeURIComponent(info)}">SMS</a>
+      ${H.mail ? `<a class="btn" href="${mailHref}">✉ ${esc(H.mail)}</a>` : ''}</div>
+    <p class="muted">SMS${H.mail ? ' aj e-mail' : ''} sa otvorí s názvom účtu a verziou Regálu – stačí dopísať, čo sa stalo.</p>
+  </article>`;
+}
 function renderNavod() {
-  $('[data-page-title]').textContent = 'Návod';
+  $('[data-page-title]').textContent = 'Pomoc';
   const step = (n, title, body, img) => `<article class="pg-card nv"><span class="nv-n">${n}</span><div class="nv-txt"><h3>${title}</h3>${body}</div>
     <svg class="nv-img" viewBox="0 0 200 120" role="img" aria-label="${title}">${NV[img]}</svg></article>`;
   $('[data-page]').innerHTML = `
+    ${helpCard()}
+    <h3 class="pg-h">Návod</h3>
     <p class="nv-lead">Regál ukazuje, kde na výdajnom mieste leží ktorá zásielka. Zásielky sa ukladajú mobilom alebo skenerom, vydávajú sa na počítači cez Balíkovo (SPS) a Packetu s pomocou rozšírenia Regál v prehliadači.</p>
     <h3 class="pg-h">Príjem od kuriéra</h3>
     ${step(1, 'Naskenuj a ulož zásielky', `<p>Na mobile <b>Skenovať a pridať</b> → naskenuj kód → ťukni na miesto na mape (${esc(floorWords('polica'))}). Pri balíkoch mimo políc vyber veľkosť <b>Malá / Stredná / Veľká</b>.</p><p>Ak dostane balík číslo, Regál ho ukáže – napíš ho fixkou na balík. Väčšie množstvo naraz: skenerom a na počítači <b>Zo skenera</b>.</p>`, 'phone')}
@@ -1349,7 +1367,7 @@ async function openSettings() {
     <section class="set-sec">
       <h3>Denný prehľad</h3>
       <p>Čo prišlo od kuriérov, čo si vydal (aj hotovosť z dobierok) a čo sa podalo – po dňoch. Zapisuje ho rozšírenie Regál na počítači.</p>
-      <div class="set-row"><button type="button" class="btn" data-s="prehlad">Otvoriť denný prehľad</button><button type="button" class="btn" data-s="prijem">Dnešný príjem</button><button type="button" class="btn" data-s="navod">Návod</button><button type="button" class="btn${reportPending ? ' primary' : ''}" data-s="report">${isReportAdmin() ? 'Reporty výdajní' : 'Týždenný report'}</button></div>
+      <div class="set-row"><button type="button" class="btn" data-s="prehlad">Otvoriť denný prehľad</button><button type="button" class="btn" data-s="prijem">Dnešný príjem</button><button type="button" class="btn" data-s="navod">Pomoc a návod</button><button type="button" class="btn${reportPending ? ' primary' : ''}" data-s="report">${isReportAdmin() ? 'Reporty výdajní' : 'Týždenný report'}</button></div>
     </section>
     <section class="set-sec">
       <h3>Skener (príjem SPS)</h3>

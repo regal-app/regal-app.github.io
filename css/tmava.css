@@ -319,6 +319,10 @@ body[data-view="prijem"] .kpis, body[data-view="prijem"] .layout, body[data-view
 .nv h3 { margin: 4px 0 6px; }
 .nv p { margin: 0 0 6px; color: var(--ink-2); line-height: 1.5; }
 .nv p b { color: var(--ink); }
+.help { border-color: #FFC21A; }
+.help-c { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 10px 0 6px; }
+.help-c .help-n { font-weight: 800; margin-right: 4px; }
+.help-c .btn { text-decoration: none; }
 .nv-lead { margin: 0; color: var(--ink-2); font-size: 1.02rem; }
 
 /* Zásielky na počítači: iba zoznam cez celú šírku (bez mapy) */
