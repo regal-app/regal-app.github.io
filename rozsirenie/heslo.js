@@ -65,7 +65,7 @@
     const i = lines.findIndex((l) => /celkom\s+na\s+[uú]hradu/i.test(l));
     const due = i >= 0 ? (lines[i + 1] || '') : '';
     const field = [...m.querySelectorAll('input')].find((x) => shown(x) && /ďalšie\s+heslo|dalsie\s+heslo/i.test(x.placeholder || ''));
-    return { btn, nums, due, paid: !due || /zaplaten/i.test(due), field };
+    return { btn, nums, due, paid: !due || /zaplaten/i.test(due), field, box: m };
   }
   const money = (v) => `${Number(v).toFixed(2).replace('.', ',')} €`;
   const shortNum = (n) => (n.length > 12 ? `${n.slice(0, 6)}…${n.slice(-5)}` : n);
@@ -331,15 +331,39 @@
     e.preventDefault(); e.stopImmediatePropagation();
     confirmArmed();
   }, true);
-  // Packeta: Enter v prázdnom „Zapíšte ďalšie heslo“ = vydať (keď je zásielka z políčka Regálu)
+  // Packeta: Enter v prázdnom „Zapíšte ďalšie heslo“ = vydať (keď je zásielka z políčka Regálu);
+  // Enter v inom políčku okna výdaja (napr. „koľko dal zákazník“) = tiež vydať
   if (site === 'packeta') {
     addEventListener('keydown', (e) => {
       if (e.key !== 'Enter' || !armed || e.repeat) return;
       const m = packetaModal();
-      if (!m?.field || e.target !== m.field || m.field.value.trim()) return;
+      if (!m) return;
+      const t = e.target;
+      const inField = m.field && t === m.field && !m.field.value.trim();
+      const inOther = t && t.tagName === 'INPUT' && t !== m.field && m.box.contains(t) && !/^(checkbox|radio|button|submit)$/i.test(t.type || '');
+      if (!inField && !inOther) return;
       e.preventDefault(); e.stopImmediatePropagation();
       confirmArmed();
     }, true);
+    // kurzor patrí do políčka Regálu: keď si ho Packeta sama dá do svojho prázdneho políčka (heslo / ďalšie heslo),
+    // vrátime ho hore; keď do ich políčka klikneš ty, necháme ho tam
+    const picked = new WeakSet();
+    addEventListener('pointerdown', (e) => {
+      const t = e.composedPath?.()[0] || e.target;
+      if (e.isTrusted && t?.tagName === 'INPUT' && !t.closest('#regal-heslo-host')) { picked.add(t); t.addEventListener('blur', () => picked.delete(t), { once: true }); }
+    }, true);
+    let steals = 0, stealKey = '';
+    setInterval(() => {
+      const a = document.activeElement;
+      if (!a || a === inp || a.tagName !== 'INPUT' || a.value.trim() || picked.has(a) || a.closest('#regal-heslo-host')) return;
+      const m = packetaModal();
+      const theirs = (m?.field && a === m.field) || /zadajte\s+heslo/i.test(a.placeholder || '');
+      if (!theirs || document.visibilityState !== 'visible') return;
+      const k = `${m ? 'm' : 'h'}:${m?.nums.join(',') || location.pathname}`;
+      if (k !== stealKey) { stealKey = k; steals = 0; }
+      if (++steals > 3) return;                 // stránka si kurzor stále berie späť → nebojujeme s ňou
+      inp.focus();
+    }, 300);
   }
 
   // rovnaká veľkosť na Balíkove aj na Packete: vyrovná priblíženie stránky (CSS zoom) aj prehliadača (Ctrl +/−)
