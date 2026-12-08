@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="sk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#16203A">
+<title>Regál – týždenný report</title>
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<style>
+  @font-face { font-family: 'Barlow'; font-weight: 400; font-display: swap; src: url(fonts/barlow-latin-ext-400-normal.woff2) format('woff2'); unicode-range: U+0100-02AF, U+1E00-1EFF; }
+  @font-face { font-family: 'Barlow'; font-weight: 400; font-display: swap; src: url(fonts/barlow-latin-400-normal.woff2) format('woff2'); unicode-range: U+0000-00FF, U+2000-206F, U+20AC; }
+  @font-face { font-family: 'Barlow'; font-weight: 600; font-display: swap; src: url(fonts/barlow-latin-ext-600-normal.woff2) format('woff2'); unicode-range: U+0100-02AF, U+1E00-1EFF; }
+  @font-face { font-family: 'Barlow'; font-weight: 600; font-display: swap; src: url(fonts/barlow-latin-600-normal.woff2) format('woff2'); unicode-range: U+0000-00FF, U+2000-206F, U+20AC; }
+  @font-face { font-family: 'Barlow'; font-weight: 700; font-display: swap; src: url(fonts/barlow-latin-ext-700-normal.woff2) format('woff2'); unicode-range: U+0100-02AF, U+1E00-1EFF; }
+  @font-face { font-family: 'Barlow'; font-weight: 700; font-display: swap; src: url(fonts/barlow-latin-700-normal.woff2) format('woff2'); unicode-range: U+0000-00FF, U+2000-206F, U+20AC; }
+  :root { color-scheme: dark; --paper: #0B1120; --card: #141C2F; --card-2: #1A2338; --ink: #EEF1F7; --ink-2: #A3ADC4; --ink-3: #7F8AA6; --line: #232D46;
+    --ok: #2FA77B; --danger: #FF6B6B; --warn: #F0A23A; --signal: #FFC21A; --f: 'Barlow', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body { margin: 0; font-family: var(--f); color: var(--ink); background: var(--paper); font-size: 16px; }
+  .bar { position: sticky; top: 0; z-index: 2; background: #070B16; border-bottom: 1px solid var(--line); padding: 10px 16px; display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: center; }
+  .bar h1 { margin: 0 auto 0 0; font-size: 19px; font-weight: 700; } .bar h1 span { opacity: .7; font-weight: 600; }
+  .week { display: flex; align-items: center; gap: 6px; margin-right: auto; }
+  .week b { font-size: 17px; min-width: 190px; text-align: center; font-variant-numeric: tabular-nums; }
+  .bar button, .bar a { font: 700 15px var(--f); border: 0; border-radius: 9px; padding: 8px 12px; background: rgba(255,255,255,.14); color: #fff; cursor: pointer; text-decoration: none; min-height: 40px; }
+  .bar button:hover, .bar a:hover { background: rgba(255,255,255,.24); } .bar button:disabled { opacity: .35; cursor: default; }
+  main { max-width: 820px; margin: 0 auto; padding: 16px; display: grid; gap: 14px; }
+  section { background: var(--card); border-radius: 16px; padding: 16px 18px; border: 1px solid var(--line); }
+  h2 { margin: 0 0 6px; font-size: 19px; } .lead { margin: 0; color: var(--ink-2); line-height: 1.45; }
+  .q { display: grid; gap: 8px; padding: 14px 0; border-top: 1px solid var(--line); }
+  .q:first-of-type { border-top: 0; padding-top: 4px; }
+  .q > label, .q > .lbl { font-weight: 700; font-size: 16px; } .q small { color: var(--ink-3); font-weight: 400; }
+  input[type=text], input[type=number], textarea { font: 16px var(--f); color: var(--ink); background: var(--paper); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; width: 100%; }
+  input[type=number] { width: 120px; } textarea { min-height: 84px; resize: vertical; line-height: 1.4; }
+  input:focus, textarea:focus { outline: 2px solid var(--signal); outline-offset: 1px; border-color: transparent; }
+  .seg { display: flex; flex-wrap: wrap; gap: 6px; }
+  .seg label { position: relative; } .seg input { position: absolute; opacity: 0; inset: 0; }
+  .seg span { display: inline-flex; align-items: center; justify-content: center; min-width: 48px; min-height: 44px; padding: 0 14px; border-radius: 10px; background: var(--card-2); border: 1px solid var(--line); font-weight: 600; cursor: pointer; }
+  .seg input:checked + span { background: var(--signal); color: #16203A; border-color: var(--signal); }
+  .seg input:focus-visible + span { outline: 2px solid #fff; outline-offset: 2px; }
+  .areas { display: grid; gap: 10px; }
+  .area { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; justify-content: space-between; }
+  .area > span { font-weight: 600; } .area .seg span { min-width: 0; min-height: 40px; padding: 0 12px; font-size: 15px; }
+  .chk { display: flex; gap: 10px; align-items: center; font-weight: 600; min-height: 44px; } .chk input { width: 22px; height: 22px; accent-color: var(--signal); }
+  .actions { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; padding-top: 14px; border-top: 1px solid var(--line); }
+  .go { font: 700 17px var(--f); border: 0; border-radius: 12px; padding: 0 22px; min-height: 50px; background: var(--signal); color: #16203A; cursor: pointer; }
+  .go:disabled { opacity: .5; cursor: default; }
+  .status { font-size: 15px; color: var(--ink-2); } .status.ok { color: var(--ok); font-weight: 700; } .status.err { color: var(--danger); font-weight: 700; }
+  .hist { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+  .hist button { width: 100%; text-align: left; font: 15px var(--f); color: var(--ink); background: var(--card-2); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; cursor: pointer; display: flex; gap: 12px; justify-content: space-between; }
+  .hist button:hover { border-color: var(--signal); }
+  .rep { background: var(--card-2); border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; display: grid; gap: 10px; }
+  .rep-head { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: baseline; }
+  .rep-head b { font-size: 18px; } .rep-head .muted { margin-left: auto; }
+  .tags { display: flex; flex-wrap: wrap; gap: 6px; }
+  .tag { font-size: 13.5px; font-weight: 700; border-radius: 7px; padding: 3px 8px; background: #232D46; color: var(--ink-2); }
+  .tag.good { background: #12352A; color: #6FDDB0; } .tag.mid { background: #3D2A06; color: #F5C46E; } .tag.bad { background: #3A1515; color: #FF9B9B; }
+  .tag.call { background: var(--signal); color: #16203A; }
+  .txt { display: grid; gap: 2px; } .txt b { font-size: 13px; text-transform: uppercase; letter-spacing: .04em; color: var(--ink-3); }
+  .txt p { margin: 0; white-space: pre-wrap; line-height: 1.45; }
+  .wk { font-size: 15px; font-weight: 700; color: var(--ink-2); margin: 6px 0 0; text-transform: uppercase; letter-spacing: .04em; }
+  .muted { color: var(--ink-3); font-size: 14px; } .msg { background: var(--card); border-radius: 12px; padding: 18px; font-size: 17px; } .msg a { color: var(--signal); font-weight: 700; }
+  html.embed .bar h1, html.embed .bar a[href="./"] { display: none; }
+  html.embed .bar { background: var(--paper); border-bottom: 0; position: static; }
+  html.embed body { background: transparent; }
+</style>
+</head>
+<body>
+  <header class="bar">
+    <h1>Regál <span>· týždenný report</span></h1>
+    <div class="week" data-weeknav>
+      <button type="button" data-prev aria-label="Predošlý týždeň">◀</button>
+      <b data-week>…</b>
+      <button type="button" data-next aria-label="Ďalší týždeň">▶</button>
+    </div>
+    <a href="./">Späť do Regálu</a>
+  </header>
+  <main data-main><div class="msg">Načítavam…</div></main>
+  <script type="module" src="js/report.js"></script>
+</body>
+</html>

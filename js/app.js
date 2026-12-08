@@ -12,6 +12,7 @@ import { serialSupported, readScanner, clearScannerIfUnchanged, OPTICON_VID } fr
 import { planImport, placeText, gridPoint } from './scanimport.js';
 import { readLabelPhoto, queueLabel, waitPrinted } from './label.js';
 import { printLabelHere } from './labelprint.js';
+import { lastWeekStart, weekLabel, ADMIN_EMAIL } from './report.js';
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -96,6 +97,9 @@ async function start() {
   bindWelcome();
   updateWelcome();
   auth.onSessionChange(() => updateWelcome());
+  auth.onSessionChange(() => checkReportReminder());
+  checkReportReminder();
+  window.addEventListener('message', (e) => { if (e.origin === location.origin && e.data?.type === 'regal-report-saved') checkReportReminder(); });
   if (!getConfig().supabaseUrl) openSetup();
   store.syncNow({ full: true });
 
@@ -184,7 +188,7 @@ function bindStatic() {
     if (a === 'map') { showView('map'); $('.map-panel').scrollIntoView({ behavior: 'smooth' }); }
     if (a === 'list' && e.target.closest('[data-rail-ret]')) { setReturnMode(true); return; }
     if (a === 'list') { showView('list'); state.filter = 'all'; renderFilters(); renderList(); $('.side').scrollIntoView({ behavior: 'smooth' }); $('#list').scrollTop = 0; }
-    if (a === 'prehlad' || a === 'prijem' || a === 'navod') showView(a);
+    if (a === 'prehlad' || a === 'prijem' || a === 'navod' || a === 'report') showView(a);
     if (a === 'scan') startScanSeries();
     if (a === 'submit') startSubmitScan();
     if (a === 'label') openLabel();
@@ -275,20 +279,24 @@ function renderAll() {
 
 // ---------------------------------------------------------------- zobrazenia: mapa / zásielky / denný prehľad
 function showView(v) {
-  const pre = v === 'prehlad', page = v === 'prijem' || v === 'navod';
-  document.body.dataset.view = pre || page || v === 'list' ? v : 'map';
+  const pre = v === 'prehlad' || v === 'report', page = v === 'prijem' || v === 'navod';
+  document.body.dataset.view = pre ? 'prehlad' : page || v === 'list' ? v : 'map';
   $('.view-prehlad').hidden = !pre;
   $('.view-page').hidden = !page;
   if (pre) {
+    // jeden rám pre denný prehľad aj týždenný report
     const fr = $('[data-prehlad-frame]');
-    if (!fr.src) fr.src = 'prehlad.html?embed=1';
+    const want = v === 'report' ? 'report.html?embed=1' : 'prehlad.html?embed=1';
+    $('[data-vp-title]').textContent = v === 'report' ? (isReportAdmin() ? 'Reporty výdajní' : 'Týždenný report') : 'Denný prehľad';
+    fr.title = $('[data-vp-title]').textContent;
+    if (fr.dataset.src !== want) { fr.dataset.src = want; fr.src = want; }
     else try { fr.contentWindow.location.reload(); } catch { /* nevadí */ }
   }
   if (v === 'prijem') { renderPrijem(); loadTodayEvents(); }
   if (v === 'navod') renderNavod();
   if (pre || page) window.scrollTo({ top: 0 });
   $$('.rail [data-rail]').forEach((b) => {
-    if (!['map', 'list', 'prehlad', 'prijem', 'navod'].includes(b.dataset.rail)) return;
+    if (!['map', 'list', 'prehlad', 'prijem', 'navod', 'report'].includes(b.dataset.rail)) return;
     if (b.dataset.rail === v) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
   });
 }
@@ -1176,6 +1184,29 @@ function onSyncPill() {
 
 // ======================================================================= prihlásenie a pripojenie
 /** Úvodná obrazovka s logom a prihlásením – kým nie je nikto prihlásený (nevidno mapu ani zásielky posledného účtu). */
+// ---------------------------------------------------------------- týždenný report (pondelok – streda pripomenie minulý týždeň)
+var reportPending = false;   // var: init() beží skôr, než sa dôjde k tomuto riadku
+function isReportAdmin() { return (auth.getUser()?.email || '').toLowerCase() === ADMIN_EMAIL; }
+async function checkReportReminder() {
+  const user = auth.getUser();
+  const label = $('[data-report-label]');
+  if (label) label.textContent = isReportAdmin() ? 'Reporty výdajní' : 'Týždenný report';
+  const setPending = (on) => { reportPending = on; const b = $('[data-rail-report]'); if (b) b.hidden = !on; };
+  if (!user || isReportAdmin() || user.email === 'demo@regal.invalid') { setPending(false); return; }
+  const w = lastWeekStart();
+  try {
+    const rows = await apiRequest(`/rest/v1/regal_reports?select=id&week_start=eq.${w}&limit=1`, { retries: 1 });
+    const missing = !rows?.length;
+    setPending(missing);
+    const day = new Date().getDay();
+    const today = new Date().toDateString();
+    if (missing && day >= 1 && day <= 3 && localStorage.getItem('regal.reportToast') !== today) {
+      localStorage.setItem('regal.reportToast', today);
+      setTimeout(() => toast(`Nový týždeň – vyplň krátky report za ${weekLabel(w)}.`, '', { label: 'Vyplniť', fn: () => showView('report') }), 1500);
+    }
+  } catch { /* bez siete – skúsi sa pri ďalšom prihlásení */ }
+}
+
 function updateWelcome() {
   const out = Boolean(getConfig().supabaseUrl) && !auth.getSession();
   const w = $('#welcome');
@@ -1318,7 +1349,7 @@ async function openSettings() {
     <section class="set-sec">
       <h3>Denný prehľad</h3>
       <p>Čo prišlo od kuriérov, čo si vydal (aj hotovosť z dobierok) a čo sa podalo – po dňoch. Zapisuje ho rozšírenie Regál na počítači.</p>
-      <div class="set-row"><button type="button" class="btn" data-s="prehlad">Otvoriť denný prehľad</button><button type="button" class="btn" data-s="prijem">Dnešný príjem</button><button type="button" class="btn" data-s="navod">Návod</button></div>
+      <div class="set-row"><button type="button" class="btn" data-s="prehlad">Otvoriť denný prehľad</button><button type="button" class="btn" data-s="prijem">Dnešný príjem</button><button type="button" class="btn" data-s="navod">Návod</button><button type="button" class="btn${reportPending ? ' primary' : ''}" data-s="report">${isReportAdmin() ? 'Reporty výdajní' : 'Týždenný report'}</button></div>
     </section>
     <section class="set-sec">
       <h3>Skener (príjem SPS)</h3>
@@ -1384,6 +1415,7 @@ async function openSettings() {
     if (a === 'submit-scan') { d.close(); startSubmitScan(); }
     if (a === 'prehlad') { d.close(); showView('prehlad'); }
     if (a === 'prijem' || a === 'navod') { d.close(); showView(a); }
+    if (a === 'report') { d.close(); showView('report'); }
     if (a === 'numbering') { d.close(); openNumbering(); }
     if (a === 'slots-toggle') {
       const on = !store.slotsEnabled();
