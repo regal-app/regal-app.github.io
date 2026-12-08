@@ -629,6 +629,7 @@
     if (!isStockPage()) { retHost?.remove(); stockAcc.clear(); stockSince = 0; return; }
     if (!stockSince) stockSince = Date.now() - 10000;
     for (const n of stockNumbers(stockSince)) stockAcc.add(n);
+    for (const [n, d] of stockExpiry()) expAcc.set(n, d);   // lehoty hneď (nečakať na odoslanie do Regálu)
     if (pinChk && !pinChk.done && !pinChk.result && Date.now() - pinChk.at > 2500 && (stockAcc.size || Date.now() - pinChk.at > 12000)) {
       await loadPins();
       const cands = checkCandidates();
@@ -644,10 +645,12 @@
       if (r?.ok) retPlaces = r.inRegal || {};
     }
     retEnsure();
-    retRoot.querySelector('[data-cnt]').textContent = expired.length;
+    retRoot.querySelector('[data-cnt]').textContent = expired.length || (expAcc.size || Date.now() - stockSince >= 20000 ? '0' : '…');
     const chk = chkHtml();
     if (force || retRoot.querySelector('[data-chk]').dataset.sig !== chk) { retRoot.querySelector('[data-chk]').innerHTML = chk; retRoot.querySelector('[data-chk]').dataset.sig = chk; }
-    retRoot.querySelector('[data-list]').innerHTML = !expired.length ? '<div class="empty">Žiadne zásielky po lehote ✓</div>' : expired.map(([n, d], i) => {
+    const loading = !expired.length && !expAcc.size && Date.now() - stockSince < 20000;   // zoznam skladu sa ešte načítava
+    retRoot.querySelector('[data-list]').innerHTML = loading ? '<div class="empty" style="color:#A3ADC4">Načítavam zásielky zo skladu…</div>'
+      : !expired.length ? '<div class="empty">Žiadne zásielky po lehote ✓</div>' : expired.map(([n, d], i) => {
       const done = retDone[n];
       const p = done && !done.err ? { cls: 'done', big: '✓', txt: 'odstránená z Regálu' } : retPlace(retPlaces[n]);
       const act = done && !done.err ? (done.backup ? `<span class="btn sm" data-undo="${esc(n)}" title="Vrátiť zásielku do Regálu na pôvodné miesto">Späť</span>` : '')
@@ -658,7 +661,16 @@
     }).join('');
     if (!retHost.isConnected) document.documentElement.append(retHost);
   }
-  setInterval(() => { if (document.visibilityState === 'visible') retUpdate().catch(() => {}); }, 2000);
+  // kým sa zoznam skladu načítava, kontrolujeme často (aby sa nečakalo); potom raz za 2 s
+  function retLoop() {
+    let busy = false;
+    try {
+      busy = isTop && !retHidden && isStockPage() && !expAcc.size && Date.now() - (stockSince || Date.now()) < 20000;
+      if (document.visibilityState === 'visible') retUpdate().catch(() => {});
+    } catch { /* nevadí – ďalší krok */ }
+    setTimeout(retLoop, busy ? 400 : 2000);
+  }
+  setTimeout(retLoop, 300);   // až keď je celý skript načítaný
 
   function maybeRunCheck() {
     if (!isTop || current || !(checkDue() || checkRun?.manual)) return;
