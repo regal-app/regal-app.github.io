@@ -134,9 +134,9 @@ export async function signOut() {
   const s = session;
   persist(null);
   if (s) {
-    // best effort – zrušenie refresh tokenu na serveri; chyba siete nevadí
+    // best effort – zrušenie refresh tokenu len TOHTO zariadenia (scope=local); bez neho by Supabase odhlásil účet všade (mobil, tlač štítkov, rozšírenie)
     const { supabaseUrl, supabaseAnonKey } = getConfig();
-    fetch(`${supabaseUrl}/auth/v1/logout`, {
+    fetch(`${supabaseUrl}/auth/v1/logout?scope=local`, {
       method: 'POST', headers: { apikey: supabaseAnonKey, Authorization: `Bearer ${s.access_token}` },
     }).catch(() => {});
   }
