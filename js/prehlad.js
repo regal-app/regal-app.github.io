@@ -211,4 +211,4 @@ $('[data-print]').addEventListener('click', () => {
   print();
 });
 setDay(dayFromUrl());
-loadCash();
+// časť „Hotovosť SPS od posledného výberu / SPS vybralo“ je vypnutá (sekcia nie je na stránke)
