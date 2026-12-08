@@ -519,6 +519,72 @@
   }
   setInterval(() => { if (document.visibilityState === 'visible') maybeSendExpiry(); }, 4000);
 
+  // ---------------------------------------------------------------- okno „Na vrátenie“ na stránke Aktuálny stav skladu
+  // expirované zásielky (mínus dni) v poradí ako na Balíkove a kde presne ležia podľa Regálu
+  let retHost = null, retRoot = null, retSig = '', retPlaces = {}, retHidden = sessionStorage.getItem('regal-ret-hidden') === '1', retMini = false;
+  const retPlace = (r) => {
+    if (!r) return { cls: 'none', big: '?', txt: 'nie je v Regáli' };
+    if (r.location === 'shelf') return { cls: 'shelf', big: r.sector || '?', txt: 'polica' };
+    if (r.location === 'table') return { cls: 'table', big: r.slot ? `${r.slot}` : 'S', txt: r.slot ? `stôl · č. ${r.slot}` : 'stôl' };
+    if (r.location === 'front') return { cls: 'front', big: r.slot ? `${r.slot}` : 'Z', txt: r.slot ? `pred stolom · č. ${r.slot}` : 'pred stolom' };
+    if (r.location === 'allegro') return { cls: 'allegro', big: 'AL', txt: 'Allegro polica' };
+    return { cls: 'none', big: '?', txt: r.location || '' };
+  };
+  function retEnsure() {
+    if (retHost) return;
+    retHost = document.createElement('div');
+    retHost.id = 'regal-vratenie-host';
+    retHost.style.cssText = 'all: initial; position: fixed; z-index: 2147483645; right: 16px; bottom: 16px;';
+    retRoot = retHost.attachShadow({ mode: 'open' });
+    retRoot.innerHTML = `<style>
+      * { box-sizing: border-box; font-family: 'Segoe UI', system-ui, sans-serif; }
+      .card { width: 330px; max-height: min(70vh, 560px); display: flex; flex-direction: column; background: #0B1120; color: #EEF1F7; border-radius: 14px; overflow: hidden;
+        box-shadow: 0 18px 40px -14px rgba(0,0,0,.75), 0 0 0 1px #26314D; }
+      .head { display: flex; align-items: center; gap: 8px; padding: 9px 10px 9px 12px; border-bottom: 1px solid #26314D; cursor: pointer; user-select: none; font-size: 13px; }
+      .head b { font-size: 14px; } .cnt { background: #E5484D; color: #fff; border-radius: 99px; padding: 1px 8px; font-weight: 800; font-size: 12.5px; }
+      .sp { flex: 1; } .x { color: #7F8AA6; font-size: 16px; padding: 0 4px; cursor: pointer; } .x:hover { color: #fff; }
+      .list { overflow: auto; padding: 4px 0; }
+      .r { display: flex; align-items: center; gap: 10px; padding: 6px 12px; border-bottom: 1px solid #162039; }
+      .r:last-child { border-bottom: 0; }
+      .i { width: 20px; color: #7F8AA6; font-size: 12px; text-align: right; }
+      .pl { min-width: 46px; height: 34px; padding: 0 6px; border-radius: 8px; display: grid; place-items: center; font: 800 17px ui-monospace, Consolas, monospace; }
+      .pl.shelf { background: #FFC21A; color: #16203A; } .pl.table { background: #C8935A; color: #16203A; } .pl.front { background: #8A6A4A; color: #fff; }
+      .pl.allegro { background: #7C5CFF; color: #fff; } .pl.none { background: #26314D; color: #A3ADC4; }
+      .n { flex: 1; min-width: 0; } .n .num { font-size: 12px; color: #A3ADC4; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .n .num b { font: 800 15px ui-monospace, Consolas, monospace; color: #EEF1F7; letter-spacing: .03em; }
+      .n .w { font-size: 11.5px; color: #7F8AA6; }
+      .d { color: #FF8A8A; font-weight: 800; font-size: 13px; white-space: nowrap; }
+      .foot { padding: 7px 12px; font-size: 11.5px; color: #7F8AA6; border-top: 1px solid #26314D; }
+      .mini .list, .mini .foot { display: none; }
+    </style><div class="card"><div class="head" data-tog><b>Na vrátenie</b><span class="cnt" data-cnt>0</span><span class="sp"></span><span class="x" data-min title="Zbaliť / rozbaliť">▾</span><span class="x" data-close title="Skryť">×</span></div>
+      <div class="list" data-list></div><div class="foot">Poradie ako v Aktuálnom stave skladu · miesto podľa Regálu</div></div>`;
+    retRoot.querySelector('[data-close]').addEventListener('click', (e) => { e.stopPropagation(); retHidden = true; sessionStorage.setItem('regal-ret-hidden', '1'); retHost.remove(); });
+    retRoot.querySelector('[data-tog]').addEventListener('click', () => { retMini = !retMini; retRoot.querySelector('.card').classList.toggle('mini', retMini); retRoot.querySelector('[data-min]').textContent = retMini ? '▸' : '▾'; });
+  }
+  async function retUpdate() {
+    if (!isTop) return;
+    if (!isStockPage() || retHidden) { retHost?.remove(); return; }
+    const expired = [...expAcc].filter(([, d]) => d < 0);
+    if (!expired.length) { retHost?.remove(); return; }
+    const nums = expired.map(([n]) => n);
+    const sig = nums.join(',');
+    if (sig !== retSig) {
+      retSig = sig;
+      const r = await send({ type: 'prijemRegal', numbers: nums });
+      if (r?.ok) retPlaces = r.inRegal || {};
+    }
+    retEnsure();
+    retRoot.querySelector('[data-cnt]').textContent = expired.length;
+    retRoot.querySelector('[data-list]').innerHTML = expired.map(([n, d], i) => {
+      const p = retPlace(retPlaces[n]);
+      return `<div class="r"><span class="i">${i + 1}.</span><span class="pl ${p.cls}">${esc(p.big)}</span>
+        <span class="n"><div class="num">${esc(n.slice(0, -5))}<b>${esc(n.slice(-5))}</b></div><div class="w">${esc(p.txt)}</div></span>
+        <span class="d">${d} ${Math.abs(d) === 1 ? 'deň' : Math.abs(d) < 5 ? 'dni' : 'dní'}</span></div>`;
+    }).join('');
+    if (!retHost.isConnected) document.documentElement.append(retHost);
+  }
+  setInterval(() => { if (document.visibilityState === 'visible') retUpdate().catch(() => {}); }, 2000);
+
   function maybeRunCheck() {
     if (!isTop || current || !(checkDue() || checkRun?.manual)) return;
     if (!isStockPage()) return;
