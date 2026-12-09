@@ -171,30 +171,6 @@ async function settingsSave(courierNames, noCourierName) {
   await api('/rest/v1/regal_settings?on_conflict=user_id', { method: 'POST', body, prefer: 'resolution=merge-duplicates,return=minimal' });
 }
 
-// ------------------------------------------------------------------ diktovanie hesla z mobilu (skúšobné, len pre zapnutý účet)
-const DICT = '/rest/v1/regal_dictation';
-let dictCache = { at: 0, on: false };
-async function dictEnabled() {
-  if (Date.now() - dictCache.at < 5 * 60 * 1000) return dictCache.on;
-  const rows = await api('/rest/v1/regal_settings?select=dictation');
-  dictCache = { at: Date.now(), on: Boolean(rows?.[0]?.dictation) };
-  return dictCache.on;
-}
-/** Najnovšie čakajúce heslo z mobilu (najviac 90 s staré) – vezme ho iba jedna karta. */
-async function dictNext() {
-  if (!(await dictEnabled())) return null;
-  const since = new Date(Date.now() - 90 * 1000).toISOString();
-  const rows = await api(`${DICT}?select=id,code&status=eq.pending&created_at=gte.${encodeURIComponent(since)}&order=created_at.desc&limit=1`);
-  const row = rows?.[0];
-  if (!row) return null;
-  const taken = await api(`${DICT}?id=eq.${encodeURIComponent(row.id)}&status=eq.pending`, { method: 'PATCH', body: { status: 'filled', filled_at: new Date().toISOString() }, prefer: 'return=representation' });
-  return Array.isArray(taken) && taken.length === 1 ? { id: taken[0].id, code: taken[0].code, source: taken[0].source || '' } : null;
-}
-async function dictResult(id, r) {
-  const body = { status: r.status, final_code: r.final ? String(r.final).slice(0, 20) : null, error_kind: r.kind || null, error_detail: r.detail || null, resolved_at: new Date().toISOString() };
-  await api(`${DICT}?id=eq.${encodeURIComponent(id)}`, { method: 'PATCH', body, prefer: 'return=minimal' });
-}
-
 // ------------------------------------------------------------------ záznamy dňa (denný prehľad v Regáli)
 async function logEvent(kind, site, data) {
   if (!['receipt', 'delivery', 'submit'].includes(kind)) throw new Error('Neznámy záznam');
@@ -310,22 +286,18 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
           const res = await api('/rest/v1/rpc/regal_set_expiry', { method: 'POST', body: { p_items: (msg.items || []).slice(0, 2000) } });
           return reply({ ok: true, updated: typeof res === 'number' ? res : null });
         }
-        case 'dictEnabled': return reply({ ok: true, on: await dictEnabled() });
-        case 'dictNext': return reply({ ok: true, item: await dictNext() });
-        case 'dictResult': await dictResult(msg.id, msg.result || {}); return reply({ ok: true });
         case 'logEvent': await logEvent(msg.kind, msg.site, msg.data); return reply({ ok: true });
         case 'routePin': await routePin(msg.target, msg.pin, sender.tab); return reply({ ok: true });
         case 'queueNext': return reply({ ok: true, item: await queueNext() });
         case 'queueTake': return reply({ ok: true, taken: await queueTake(msg.id) });
         case 'queueReturn': await queueReturn(msg.id); return reply({ ok: true });
         case 'login': {
-          dictCache.at = 0;
           const d = await authFetch('token?grant_type=password', { email: loginEmail(msg.email), password: msg.password });
           await setSession(toSession(d));
           zonesCache = { at: 0, zones: null };
           return reply({ ok: true, email: d.user?.email });
         }
-        case 'logout': dictCache.at = 0; await setSession(null); return reply({ ok: true });
+        case 'logout': await setSession(null); return reply({ ok: true });
         case 'status': {
           const s = await getSession();
           const { sites = [] } = await chrome.storage.local.get('sites');

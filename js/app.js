@@ -13,7 +13,6 @@ import { planImport, placeText, gridPoint } from './scanimport.js';
 import { readLabelPhoto, queueLabel, waitPrinted } from './label.js';
 import { printLabelHere } from './labelprint.js';
 import { lastWeekStart, weekLabel, ADMIN_EMAIL } from './report.js';
-import { initDiktovanie } from './diktovanie.js';
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -176,7 +175,6 @@ function bindStatic() {
   $('[data-edit-zones]').addEventListener('click', () => { if (state.place) cancelPlacement(); startCalibration(state.calibGroup && state.calibGroup !== 'A' ? state.calibGroup : AREA_KEYS.find((k) => hasArea(k)) || Object.keys(SHELF_GROUPS)[0]); });
 
   $('#help-btn')?.addEventListener('click', () => showView('navod'));
-  initDiktovanie({ request: apiRequest, auth });
   $$('.bottom-nav [data-nav]').forEach((b) => b.addEventListener('click', async () => {
     const a = b.dataset.nav;
     if (a === 'search') { $('#q').focus({ preventScroll: false }); window.scrollTo({ top: 0, behavior: 'smooth' }); }
