@@ -91,6 +91,14 @@ export function toCode(text, { digitsOnly = false } = {}) {
 export const validCode = (c) => !/^(0\d{9}|421\d{9})$/.test(c)
   && (/^\d{5,14}$/.test(c) || /^[A-Z0-9]{5}$/.test(c) || (/^[A-Z0-9]{6}$/.test(c) && /[A-Z]/.test(c)));
 
+/** Znaky hesla na konci vety (čo ešte môže pokračovať v ďalšej vete): „… a h g“ → „AHG“; končí bežným slovom → ''. */
+export function tailRun(text) {
+  const ps = pieces(text);
+  let out = '';
+  for (let i = ps.length - 1; i >= 0 && ps[i]; i--) out = ps[i].s + out;
+  return out;
+}
+
 function pick(alts) {
   let first = null;
   for (const a of alts) {
@@ -206,6 +214,16 @@ export function initDiktovanie({ request, auth }) {
     if (altsEl.children.length) altsEl.insertAdjacentHTML('afterbegin', '<span>Alebo:</span>');
   }
 
+  let held = null, holdTimer = null;   // začiatok hesla, ktorý čaká na pokračovanie z ďalšej vety
+  function deliver(r, alts) {
+    const ok = validCode(r.code);
+    logHeard(r.heard || '', ok ? r.code : '');
+    if (!ok) return;                                                        // bežný rozhovor sa zahodí
+    if (Date.now() - (recent.get(r.code) || 0) < 30000) return;              // to isté heslo povedané dvakrát
+    codeEl.textContent = r.code;
+    send(r, alts); showAlts(alts, r);
+  }
+
   function setState(text, on) { stateEl.textContent = text; stateEl.classList.toggle('on', Boolean(on)); }
 
   function listen() {
@@ -223,14 +241,20 @@ export function initDiktovanie({ request, auth }) {
       const alts = Array.from(res).map((x) => x.transcript);
       const r = pick(alts);
       if (always) {
-        heardEl.textContent = r.heard ? `Počujem: „${r.heard.trim()}“` : '';
+        const prefix = held && Date.now() - held.at < 3000 ? `${held.text} ` : '';
+        heardEl.textContent = r.heard ? `Počujem: „${(prefix + r.heard).trim()}“` : '';
         if (!res.isFinal) return;
-        const ok = validCode(r.code);
-        logHeard(r.heard || '', ok ? r.code : '');
-        if (!ok) return;                                                        // bežný rozhovor sa zahodí
-        if (Date.now() - (recent.get(r.code) || 0) < 30000) return;              // to isté heslo povedané dvakrát
-        codeEl.textContent = r.code;
-        send(r, alts); showAlts(alts, r);
+        clearTimeout(holdTimer); held = null;
+        const all = alts.map((a) => prefix + a);       // začiatok hesla z predošlej vety + toto
+        const rr = pick(all);
+        const tail = tailRun(rr.heard);
+        // veta skončila uprostred hesla („a h g“ … „j“) → chvíľu počkáme na pokračovanie
+        if (tail && tail.length < 6) {
+          held = { text: rr.heard.trim(), alts: all, at: Date.now() };
+          holdTimer = setTimeout(() => { const h = held; held = null; if (h) deliver(pick(h.alts), h.alts); }, 1600);
+          return;
+        }
+        deliver(rr, all);
         return;
       }
       codeEl.textContent = r.code || '…';
