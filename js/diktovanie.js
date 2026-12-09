@@ -98,21 +98,34 @@ export function initDiktovanie({ request, auth }) {
       <div class="dict-heard" data-heard></div>
       <div class="dict-alts" data-alts></div>
       <div class="dict-msg" data-msg></div>
+      <button type="button" class="btn dict-always" data-always aria-pressed="false">Počúvať stále</button>
       <div class="dict-row">
         <button type="button" class="btn" data-again>${MIC}<span>Znova</span></button>
         <button type="button" class="btn" data-close>Zavrieť</button>
       </div>
+      <div class="dict-note" data-note hidden>Kým je toto okno otvorené a obrazovka svieti, mobil počúva sám. Na počítač sa pošle iba to, čo vyzerá ako heslo (5–6 znakov) – ostatné sa zahodí.</div>
     </div>`;
   document.body.append(dlg);
   const $ = (s) => dlg.querySelector(s);
   const stateEl = $('[data-state]'), codeEl = $('[data-code]'), heardEl = $('[data-heard]'), altsEl = $('[data-alts]'), msgEl = $('[data-msg]');
+  const alwaysBtn = $('[data-always]'), noteEl = $('[data-note]'), againBtn = $('[data-again]');
   let rec = null, sentId = null;
+  let always = false, wake = null, restartTimer = null;
+  let lastSent = { code: '', at: 0 };
 
-  function stop() { try { rec?.abort(); } catch { /* nevadí */ } rec = null; }
+  function stop() { clearTimeout(restartTimer); try { rec?.abort(); } catch { /* nevadí */ } rec = null; }
+
+  async function keepAwake(on) {
+    try {
+      if (on && !wake && navigator.wakeLock) { wake = await navigator.wakeLock.request('screen'); wake.addEventListener('release', () => { wake = null; }); }
+      if (!on && wake) { await wake.release(); wake = null; }
+    } catch { /* obrazovka môže zhasnúť – nevadí */ }
+  }
 
   async function send(r, alts) {
     msgEl.textContent = 'Posielam na počítač…';
     msgEl.className = 'dict-msg';
+    lastSent = { code: r.code, at: Date.now() };
     try {
       const spelled = [...r.source].map((h, i) => (h === 'M' || h === 'W' ? i : -1)).filter((i) => i >= 0);
       const rows = await request('/rest/v1/regal_dictation', {
@@ -148,43 +161,84 @@ export function initDiktovanie({ request, auth }) {
     if (altsEl.children.length) altsEl.insertAdjacentHTML('afterbegin', '<span>Alebo:</span>');
   }
 
+  function setState(text, on) { stateEl.textContent = text; stateEl.classList.toggle('on', Boolean(on)); }
+
   function listen() {
     stop();
-    sentId = null;
-    codeEl.textContent = ''; heardEl.textContent = ''; altsEl.innerHTML = ''; msgEl.textContent = ''; msgEl.className = 'dict-msg';
-    stateEl.textContent = 'Počúvam… nech zákazník povie heslo';
-    stateEl.classList.add('on');
-    rec = new SR();
-    rec.lang = 'sk-SK';
-    rec.interimResults = true;
-    rec.maxAlternatives = 5;
-    rec.continuous = false;
-    rec.onresult = (e) => {
+    if (!always) { sentId = null; codeEl.textContent = ''; heardEl.textContent = ''; altsEl.innerHTML = ''; msgEl.textContent = ''; msgEl.className = 'dict-msg'; }
+    setState(always ? 'Počúvam stále – stačí povedať heslo' : 'Počúvam… nech zákazník povie heslo', true);
+    const r0 = new SR();
+    rec = r0;
+    r0.lang = 'sk-SK';
+    r0.interimResults = !always;     // pri stálom počúvaní ukážeme až hotové heslo (bez blikania rozhovorov)
+    r0.maxAlternatives = 5;
+    r0.continuous = always;
+    r0.onresult = (e) => {
       const res = e.results[e.results.length - 1];
       const alts = Array.from(res).map((x) => x.transcript);
       const r = pick(alts);
+      if (always) {
+        if (!res.isFinal || !validCode(r.code)) return;                        // bežný rozhovor sa zahodí
+        if (r.code === lastSent.code && Date.now() - lastSent.at < 20000) return; // to isté heslo povedané dvakrát
+        codeEl.textContent = r.code; heardEl.textContent = `„${r.heard.trim()}“`;
+        send(r, alts); showAlts(alts, r);
+        return;
+      }
       codeEl.textContent = r.code || '…';
       heardEl.textContent = r.heard ? `„${r.heard.trim()}“` : '';
       if (!res.isFinal) return;
-      stateEl.textContent = 'Rozpoznané';
-      stateEl.classList.remove('on');
+      setState('Rozpoznané', false);
       if (!r.code) { msgEl.textContent = 'Nerozumel som – skús Znova.'; msgEl.className = 'dict-msg err'; return; }
       if (!validCode(r.code)) { msgEl.textContent = `Heslo má mať 5–6 znakov – toto má ${r.code.length}. Posielam aj tak, oprav ho na počítači.`; }
       send(r, alts);
       showAlts(alts, r);
     };
-    rec.onerror = (e) => {
-      stateEl.classList.remove('on');
-      stateEl.textContent = e.error === 'not-allowed' ? 'Mikrofón nie je povolený' : e.error === 'no-speech' ? 'Nič som nepočul' : 'Chyba diktovania';
-      msgEl.textContent = e.error === 'not-allowed' ? 'Povoľ mikrofón pre Regál v nastaveniach prehliadača.' : 'Skús Znova, bližšie k mobilu.';
-      msgEl.className = 'dict-msg err';
+    r0.onerror = (e) => {
+      if (e.error === 'not-allowed' || e.error === 'service-not-allowed') {
+        setAlways(false);
+        setState('Mikrofón nie je povolený', false);
+        msgEl.textContent = 'Povoľ mikrofón pre Regál v nastaveniach prehliadača.'; msgEl.className = 'dict-msg err';
+        return;
+      }
+      if (always) return;                                  // ticho / výpadok – onend počúvanie znova spustí
+      setState(e.error === 'no-speech' ? 'Nič som nepočul' : 'Chyba diktovania', false);
+      msgEl.textContent = 'Skús Znova, bližšie k mobilu.'; msgEl.className = 'dict-msg err';
     };
-    rec.onend = () => { stateEl.classList.remove('on'); if (stateEl.textContent.startsWith('Počúvam')) stateEl.textContent = 'Nič som nepočul'; rec = null; };
-    try { rec.start(); } catch { /* už beží */ }
+    r0.onend = () => {
+      if (rec !== r0) return;
+      rec = null;
+      if (always && dlg.open && document.visibilityState === 'visible') { restartTimer = setTimeout(listen, 250); return; }
+      if (stateEl.textContent.startsWith('Počúvam')) setState(always ? 'Počúvanie pozastavené' : 'Nič som nepočul', false);
+    };
+    try { r0.start(); } catch { /* už beží */ }
   }
 
-  btn.addEventListener('click', () => { if (!enabled) return; if (!dlg.open) dlg.showModal(); listen(); });
-  $('[data-again]').addEventListener('click', listen);
-  $('[data-close]').addEventListener('click', () => { stop(); dlg.close(); });
-  dlg.addEventListener('close', stop);
+  function setAlways(on) {
+    always = on;
+    alwaysBtn.setAttribute('aria-pressed', String(on));
+    alwaysBtn.classList.toggle('on', on);
+    alwaysBtn.textContent = on ? 'Počúvam stále – vypnúť' : 'Počúvať stále';
+    noteEl.hidden = !on;
+    againBtn.hidden = on;
+    keepAwake(on);
+    try { localStorage.setItem('regal-dict-always', on ? '1' : '0'); } catch { /* nevadí */ }
+  }
+
+  btn.addEventListener('click', () => {
+    if (!enabled) return;
+    if (!dlg.open) dlg.showModal();
+    let saved = false;
+    try { saved = localStorage.getItem('regal-dict-always') === '1'; } catch { /* nevadí */ }
+    if (saved && !always) setAlways(true);
+    listen();
+  });
+  alwaysBtn.addEventListener('click', () => { setAlways(!always); listen(); });
+  againBtn.addEventListener('click', listen);
+  $('[data-close]').addEventListener('click', () => { dlg.close(); });
+  dlg.addEventListener('close', () => { stop(); keepAwake(false); always = false; alwaysBtn.classList.remove('on'); alwaysBtn.textContent = 'Počúvať stále'; noteEl.hidden = true; againBtn.hidden = false; });
+  // po návrate do Regálu (obrazovka sa rozsvietila, prepnutie aplikácií) sa stále počúvanie samo obnoví
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible' && dlg.open && always) { keepAwake(true); if (!rec) listen(); }
+    else if (document.visibilityState !== 'visible') { clearTimeout(restartTimer); }
+  });
 }

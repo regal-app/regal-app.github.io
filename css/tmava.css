@@ -449,3 +449,7 @@ html.signed-out body { overflow: hidden; }
 .dict-msg.ok { color: var(--ok); } .dict-msg.err { color: var(--danger); }
 .dict-row { display: flex; gap: 10px; } .dict-row .btn { flex: 1; min-height: 48px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
 .dict-row .btn svg { width: 20px; height: 20px; }
+.dict-always { min-height: 52px; font-weight: 700; border: 1.5px solid var(--signal); color: var(--signal); background: transparent; }
+.dict-always.on { background: var(--signal); color: var(--signal-ink); }
+.dict-note { font-size: 13px; color: var(--ink-3); line-height: 1.4; }
+.dict-row [hidden] { display: none; }
