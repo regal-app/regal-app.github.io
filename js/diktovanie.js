@@ -23,6 +23,7 @@ const BEFORE_JE = new Set('heslo hesla to kod pin cislo'.split(' '));
 
 const plain = (t) => t.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]/g, '');
 
+const SHORT_WORDS = new Set('je to tu na do za od po so ja ty my vy no ok uz aj ze si sa mi ti vo zo ku ci by'.split(' '));
 const BREAK = null;   // slovo, ktoré do hesla nepatrí (bežná reč) – heslo cez neho nepokračuje
 
 /** Rozloží vetu na kúsky hesla: [{ s: 'A', how: 'L' }, …]; BREAK = bežné slovo. */
@@ -46,6 +47,10 @@ function pieces(text) {
     if (FILLER.has(t)) { out.push(BREAK); continue; }
     if (NAMES.has(t)) { out.push({ s: t[0].toUpperCase(), how: 'M' }); continue; }
     if (/^[a-z]$/.test(t)) { out.push({ s: t.toUpperCase(), how: 'L' }); continue; }
+    // zhluk písmen bez samohlásky („ldk“, „jb“, „bjsl“) – rozpoznávanie zlepilo hláskované písmená, nie je to slovo
+    if (/^[a-z]{2,6}$/.test(t) && !/[aeiouy]/.test(t)) { out.push({ s: t.toUpperCase(), how: 'L' }); continue; }
+    // krátky zhluk so samohláskou („ak“, „ek“), ak to nie je bežné krátke slovo
+    if (/^[a-z]{2}$/.test(t) && !SHORT_WORDS.has(t)) { out.push({ s: t.toUpperCase(), how: 'L' }); continue; }
     if (/^[a-z0-9]{1,14}$/.test(t) && /\d/.test(t)) { out.push({ s: t.toUpperCase(), how: /^\d+$/.test(t) ? 'D' : 'R' }); continue; }   // „7“, „12“, „a7k392“
     out.push(BREAK);                                           // bežné slovo („dobrý“, „deň“, „eur“)
   }
