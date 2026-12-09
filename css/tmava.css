@@ -432,3 +432,20 @@ html.signed-out body { overflow: hidden; }
 
 .pg-courier-sum { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
 .pg-courier-sum .pg-flag { font-size: .95rem; }
+
+/* ---------------------------------------------------------------- diktovanie hesla (skúšobné, len pre zapnutý účet) */
+.dict-btn[hidden] { display: none !important; }
+.dict-btn { color: var(--signal) !important; }
+.dict-dlg { border: 1px solid var(--line); border-radius: 20px; background: var(--card); color: var(--ink); padding: 0; width: min(440px, calc(100vw - 24px)); }
+.dict-dlg::backdrop { background: rgba(5, 9, 20, .72); }
+.dict-box { padding: 20px; display: flex; flex-direction: column; gap: 12px; text-align: center; }
+.dict-state { font-size: 15px; color: var(--ink-2); }
+.dict-state.on { color: var(--signal); font-weight: 700; }
+.dict-code { font: 800 44px/1.1 ui-monospace, Consolas, monospace; letter-spacing: 5px; min-height: 50px; }
+.dict-heard { font-size: 14px; color: var(--ink-2); min-height: 18px; }
+.dict-alts { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; align-items: center; font-size: 13px; color: var(--ink-3); }
+.dict-alt { font: 700 16px ui-monospace, Consolas, monospace; letter-spacing: 2px; padding: 8px 12px; min-height: 44px; border-radius: 12px; border: 1.5px solid var(--line); background: var(--card-2); color: var(--ink); cursor: pointer; }
+.dict-msg { font-size: 14px; min-height: 18px; color: var(--ink-2); }
+.dict-msg.ok { color: var(--ok); } .dict-msg.err { color: var(--danger); }
+.dict-row { display: flex; gap: 10px; } .dict-row .btn { flex: 1; min-height: 48px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+.dict-row .btn svg { width: 20px; height: 20px; }

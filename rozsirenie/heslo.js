@@ -178,11 +178,19 @@
     .bar.armed { box-shadow: 0 0 0 3px #2FA77B, 0 14px 32px -12px rgba(0,0,0,.7); }
     .to.arm { color: #EEF1F7; white-space: normal; max-width: 430px; line-height: 1.3; }
     .to.arm .go { color: #4CC79A; font-weight: 800; } .cod { color: #FFC21A; } .to b.amt { color: #FF4D4D; font-weight: 800; font-size: inherit; }
+    .dict { display: none; align-items: center; gap: 5px; }
+    .dict.on { display: flex; }
+    .dict .mic { width: 18px; height: 18px; color: #FFC21A; }
+    .dict button { all: initial; box-sizing: border-box; width: 30px; height: 30px; border-radius: 8px; display: grid; place-items: center; cursor: pointer;
+      font: 800 16px 'Segoe UI', system-ui, sans-serif; }
+    .dict [data-ok] { background: #2FA77B; color: #fff; } .dict [data-bad] { background: #FF6B6B; color: #fff; }
+    .dict button:focus-visible { outline: 2px solid #FFC21A; outline-offset: 1px; }
     .shake { animation: sh .3s; } @keyframes sh { 25% { transform: translateX(-4px); } 75% { transform: translateX(4px); } }
   </style>
   <div class="bar" title="Heslo zákazníka: 6 znakov = SPS (Balíkovo), 5 znakov alebo len číslice = Packeta. Enter = vyhľadať.">
     <span class="grip" data-grip title="Potiahni a presuň">⋮⋮</span><svg class="logo" viewBox="0 0 32 32" aria-hidden="true"><rect x="3" y="4" width="26" height="24" rx="3" fill="none" stroke="#fff" stroke-width="2.6"/><path d="M3 13h26M3 21h26M16 4v24" stroke="#fff" stroke-width="2.6"/><rect x="18.5" y="14.8" width="8" height="4.6" rx="1" fill="#FFC21A"/></svg><b>Heslo</b>
     <slot></slot>
+    <span class="dict" data-dict><svg class="mic" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg><button type="button" data-ok title="Nadiktované heslo je správne – vyhľadať">✓</button><button type="button" data-bad title="Nadiktované heslo je zle – oprav ho a stlač Enter">✗</button></span>
     <span class="to" data-to></span>
   </div>`;
   const bar = root.querySelector('.bar');
@@ -217,7 +225,7 @@
     bar.classList.toggle('armed', Boolean(armed && !pin));
     if (!pin && armed) { to.className = 'to arm'; to.innerHTML = `${armed.text} · <span class="go">Enter = vydať</span> · Esc = nie`; return; }
     if (!pin) to.innerHTML = '';
-    else if (t) to.innerHTML = `→ <b style="color:${COLOR[t]}">${NAME[t]}</b> &nbsp;Enter ↵`;
+    else if (t) to.innerHTML = `${dict ? (dict.bad ? 'oprav · ' : 'z mobilu · ') : ''}→ <b style="color:${COLOR[t]}">${NAME[t]}</b> &nbsp;Enter ↵`;
     else to.textContent = `${pin.length} ${pin.length === 1 ? 'znak' : pin.length < 5 ? 'znaky' : 'znakov'}`;
   }
   function flash(html, kind) {
@@ -232,6 +240,7 @@
     if (!pin) { confirmArmed(); return; }
     const t = targetOf(pin);
     if (!t) { flash(`Heslo má ${PACKETA_LEN} znakov alebo len číslice (Packeta), ${SPS_LEN} znakov (SPS) – toto má ${pin.length}.`, 'err'); return; }
+    if (dict) resolveDict(pin.toUpperCase());
     inp.value = '';
     if (t === site) { apply(pin); flash(`→ ${NAME[t]} ✓`, 'ok'); return; }
     try {
@@ -259,7 +268,7 @@
   inp.addEventListener('keydown', (e) => {
     e.stopPropagation();   // stránka (napr. čítačka skenera) nemá reagovať na písanie hesla
     if (e.key === 'Enter') { e.preventDefault(); if (!e.repeat) enterDown = true; }
-    else if (e.key === 'Escape') { if (!clean(inp.value) && armed) forgetOpened(); inp.value = ''; hint(); }
+    else if (e.key === 'Escape') { if (dict) resolveDict(null); if (!clean(inp.value) && armed) forgetOpened(); inp.value = ''; hint(); }
   });
   inp.addEventListener('keyup', (e) => {
     e.stopPropagation();
@@ -270,6 +279,60 @@
   for (const type of ['focusin', 'focusout']) inp.addEventListener(type, (e) => e.stopPropagation());
   inp.addEventListener('keypress', (e) => e.stopPropagation());
   inp.addEventListener('input', (e) => { e.stopPropagation(); if (flashTimer) { clearTimeout(flashTimer); flashTimer = null; } hint(); });
+
+  // ---------------------------------------------------------------- diktovanie hesla z mobilu (skúšobné, len pre zapnutý účet)
+  // Mobil pošle nadiktované heslo → vpíše sa sem → ✓ (správne) alebo ✗ (oprav a Enter). Zapíše sa, aké heslo bolo naozaj a čo bolo zle.
+  const dictBox = root.querySelector('[data-dict]');
+  let dict = null;          // { id, code, source, bad }
+  let dictOn = false, dictBusy = false, dictPauseUntil = 0;
+  /** Čo bolo zle: zamenené písmeno / číslica / písmeno↔číslica / meno („ako Emil“) / chýbajúci alebo navyše znak. */
+  function classify(code, fin, source) {
+    if (code === fin) return { status: 'ok', kind: 'ok', detail: null };
+    if (code.length !== fin.length) return { status: 'wrong', kind: fin.length > code.length ? 'chyba_znak' : 'znak_navyse', detail: [{ heard: code, real: fin }] };
+    const detail = [];
+    for (let i = 0; i < code.length; i++) {
+      const h = code[i], r = fin[i];
+      if (h === r) continue;
+      const how = source[i] || '';
+      const kind = how === 'M' || how === 'W' ? 'meno' : /\d/.test(h) && /\d/.test(r) ? 'cislica' : /[A-Z]/.test(h) && /[A-Z]/.test(r) ? 'pismeno' : 'pismeno_cislica';
+      detail.push({ pos: i, heard: h, real: r, how, kind });
+    }
+    const kinds = [...new Set(detail.map((d) => d.kind))];
+    return { status: 'wrong', kind: kinds.length === 1 ? kinds[0] : 'viac', detail };
+  }
+  function showDict() { dictBox.classList.toggle('on', Boolean(dict)); hint(); }
+  /** final = heslo, ktoré sa naozaj použilo; null = zrušené (Esc). */
+  function resolveDict(final) {
+    const d = dict;
+    dict = null; showDict();
+    if (!d) return;
+    const result = final ? { ...classify(d.code, final, d.source), final } : { status: 'skipped' };
+    chrome.runtime.sendMessage({ type: 'dictResult', id: d.id, result }).catch(() => {});
+  }
+  dictBox.querySelector('[data-ok]').addEventListener('click', () => { inp.focus(); go(); });
+  dictBox.querySelector('[data-bad]').addEventListener('click', () => {
+    if (!dict) return;
+    dict.bad = true; inp.focus(); inp.select(); hint();
+  });
+  async function dictPoll() {
+    if (!dictOn || dict || dictBusy || Date.now() < dictPauseUntil || document.visibilityState !== 'visible') return;
+    dictBusy = true;
+    try {
+      const r = await chrome.runtime.sendMessage({ type: 'dictNext' });
+      if (!r?.ok) { dictPauseUntil = Date.now() + 15000; return; }
+      if (!r.item) return;
+      dict = { ...r.item, bad: false };
+      inp.value = r.item.code;
+      inp.focus();
+      showDict();
+    } catch { dictPauseUntil = Date.now() + 15000; } finally { dictBusy = false; }
+  }
+  async function dictCheck() {
+    try { const r = await chrome.runtime.sendMessage({ type: 'dictEnabled' }); dictOn = Boolean(r?.ok && r.on); } catch { dictOn = false; }
+  }
+  dictCheck();
+  setInterval(dictCheck, 5 * 60 * 1000);
+  setInterval(dictPoll, 1000);
 
   // ---------------------------------------------------------------- poloha (dá sa presunúť, pamätá sa pre každú stránku)
   let pos = null;
