@@ -453,3 +453,6 @@ html.signed-out body { overflow: hidden; }
 .dict-always.on { background: var(--signal); color: var(--signal-ink); }
 .dict-note { font-size: 13px; color: var(--ink-3); line-height: 1.4; }
 .dict-row [hidden] { display: none; }
+.dict-log { list-style: none; margin: 0; padding: 0; text-align: left; font-size: 13px; color: var(--ink-3); display: flex; flex-direction: column; gap: 4px; max-height: 130px; overflow: auto; }
+.dict-log li { border-bottom: 1px solid var(--line); padding: 3px 0; }
+.dict-log li.hit { color: var(--ink); } .dict-log li b { color: var(--ok); font-family: ui-monospace, Consolas, monospace; }

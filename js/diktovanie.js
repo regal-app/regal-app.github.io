@@ -23,40 +23,68 @@ const BEFORE_JE = new Set('heslo hesla to kod pin cislo'.split(' '));
 
 const plain = (t) => t.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]/g, '');
 
-/** Prepis vety na kód. Vráti { code, source } – source má pre každý znak L/D/M/W/R (písmeno, číslica, meno, slovo, surový text). */
-export function toCode(text, { digitsOnly = false } = {}) {
-  let code = '', source = '';
-  let spell = false, dvojite = false;
-  const add = (s, how) => { code += s; source += how.repeat(s.length); };
+const BREAK = null;   // slovo, ktoré do hesla nepatrí (bežná reč) – heslo cez neho nepokračuje
+
+/** Rozloží vetu na kúsky hesla: [{ s: 'A', how: 'L' }, …]; BREAK = bežné slovo. */
+function pieces(text) {
+  const out = [];
+  let spell = false, dvojite = false, prev = '';
   const tokens = String(text || '').replace(/[.,;:!?\-/]/g, ' ').split(/\s+/).map(plain).filter(Boolean);
-  let prev = '';
   for (const t of tokens) {
     const p = prev; prev = t;
-    if (t === 'je' && BEFORE_JE.has(p)) continue;
+    if (t === 'je' && BEFORE_JE.has(p)) { out.push(BREAK); continue; }
     if (t === 'ako' || t === 'jako') {
-      if (/[A-Z]$/.test(code)) { code = code.slice(0, -1); source = source.slice(0, -1); }
+      const last = out[out.length - 1];
+      if (last && /^[A-Z]$/.test(last.s)) out.pop();          // „D ako Dana“ – písmeno pred „ako“ nahradí meno po ňom
       spell = true; continue;
     }
-    if (spell) { spell = false; if (/^[a-z]/.test(t)) { add(t[0].toUpperCase(), 'M'); continue; } }
+    if (spell) { spell = false; if (/^[a-z]/.test(t)) { out.push({ s: t[0].toUpperCase(), how: 'M' }); continue; } }
     if (t === 'dvojite') { dvojite = true; continue; }
-    if (dvojite) { dvojite = false; if (t === 've') { add('W', 'L'); continue; } }
-    if (NUM[t]) { add(NUM[t], 'D'); continue; }
-    if (LETTER[t]) { add(LETTER[t], 'L'); continue; }
-    if (FILLER.has(t)) continue;
-    if (NAMES.has(t)) { add(t[0].toUpperCase(), 'M'); continue; }
-    if (/^[a-z0-9]{1,14}$/.test(t) && (/\d/.test(t) || t.length <= 3)) { add(t.toUpperCase(), 'R'); continue; }
-    if (/^[a-z]{4,}$/.test(t)) { add(t[0].toUpperCase(), 'W'); continue; }   // neznáme slovo – asi meno, berieme prvé písmeno
+    if (dvojite) { dvojite = false; if (t === 've') { out.push({ s: 'W', how: 'L' }); continue; } }
+    if (NUM[t]) { out.push({ s: NUM[t], how: 'D' }); continue; }
+    if (LETTER[t]) { out.push({ s: LETTER[t], how: 'L' }); continue; }
+    if (FILLER.has(t)) { out.push(BREAK); continue; }
+    if (NAMES.has(t)) { out.push({ s: t[0].toUpperCase(), how: 'M' }); continue; }
+    if (/^[a-z]$/.test(t)) { out.push({ s: t.toUpperCase(), how: 'L' }); continue; }
+    if (/^[a-z0-9]{1,14}$/.test(t) && /\d/.test(t)) { out.push({ s: t.toUpperCase(), how: /^\d+$/.test(t) ? 'D' : 'R' }); continue; }   // „7“, „12“, „a7k392“
+    out.push(BREAK);                                           // bežné slovo („dobrý“, „deň“, „eur“)
   }
-  if (digitsOnly) {
-    let c = '', s = '';
-    for (let i = 0; i < code.length; i++) { const ch = code[i] === 'O' ? '0' : code[i]; if (/\d/.test(ch)) { c += ch; s += source[i]; } }
-    code = c; source = s;
-  }
-  return { code, source };
+  return out;
 }
 
-/** Platné heslo: 6 znakov SPS (nie iba číslice), 5 znakov alebo 5–14 číslic Packeta. */
-export const validCode = (c) => /^\d{5,14}$/.test(c) || /^[A-Z0-9]{5}$/.test(c) || (/^[A-Z0-9]{6}$/.test(c) && /[A-Z]/.test(c));
+/** Nájde heslo vo vete: najneskôr povedané, čo najdlhšie platné (5–6 znakov, alebo 5–14 číslic). */
+function findIn(ps) {
+  for (let end = ps.length - 1; end >= 0; end--) {
+    if (!ps[end]) continue;
+    let run = '', start = end;
+    while (start > 0 && ps[start - 1]) start--;
+    for (let i = start; i <= end; i++) run += ps[i].s;
+    if (/^(0\d{9}|421\d{9}|\d{15,})$/.test(run)) { end = start; continue; }   // telefónne číslo / dlhé číslo – nič z neho
+    let code = '', source = '', best = null;
+    for (let i = end; i >= 0 && ps[i]; i--) {
+      code = ps[i].s + code; source = ps[i].how.repeat(ps[i].s.length) + source;
+      if (code.length > 14) break;
+      if (validCode(code)) best = { code, source };
+    }
+    if (best) return best;
+  }
+  return null;
+}
+
+/** Prepis vety na kód. Vráti { code, source } – source má pre každý znak L/D/M/R (písmeno, číslica, meno, surový text).
+ *  Ak heslo vo vete nie je, vráti aspoň všetky rozpoznané znaky (na ukážku). */
+export function toCode(text, { digitsOnly = false } = {}) {
+  let ps = pieces(text);
+  if (digitsOnly) ps = ps.map((x) => (x && /^[0-9O]+$/.test(x.s) ? { ...x, s: x.s.replace(/O/g, '0') } : x && /\d/.test(x.s) ? x : BREAK));
+  const found = findIn(ps);
+  if (found) return found;
+  const all = ps.filter(Boolean);
+  return { code: all.map((x) => x.s).join(''), source: all.map((x) => x.how.repeat(x.s.length)).join('') };
+}
+
+/** Platné heslo: 6 znakov SPS (nie iba číslice), 5 znakov alebo 5–14 číslic Packeta. Telefónne číslo (09xx…) heslo nie je. */
+export const validCode = (c) => !/^(0\d{9}|421\d{9})$/.test(c)
+  && (/^\d{5,14}$/.test(c) || /^[A-Z0-9]{5}$/.test(c) || (/^[A-Z0-9]{6}$/.test(c) && /[A-Z]/.test(c)));
 
 function pick(alts) {
   let first = null;
@@ -103,15 +131,24 @@ export function initDiktovanie({ request, auth }) {
         <button type="button" class="btn" data-again>${MIC}<span>Znova</span></button>
         <button type="button" class="btn" data-close>Zavrieť</button>
       </div>
+      <ol class="dict-log" data-log hidden></ol>
       <div class="dict-note" data-note hidden>Kým je toto okno otvorené a obrazovka svieti, mobil počúva sám. Na počítač sa pošle iba to, čo vyzerá ako heslo (5–6 znakov) – ostatné sa zahodí.</div>
     </div>`;
   document.body.append(dlg);
   const $ = (s) => dlg.querySelector(s);
   const stateEl = $('[data-state]'), codeEl = $('[data-code]'), heardEl = $('[data-heard]'), altsEl = $('[data-alts]'), msgEl = $('[data-msg]');
-  const alwaysBtn = $('[data-always]'), noteEl = $('[data-note]'), againBtn = $('[data-again]');
+  const alwaysBtn = $('[data-always]'), noteEl = $('[data-note]'), againBtn = $('[data-again]'), logEl = $('[data-log]');
+  /** Posledné vety, ktoré mobil počul (len na obrazovke, nikam sa neposielajú) – aby bolo vidno, čo rozpoznal. */
+  function logHeard(text, code) {
+    const li = document.createElement('li');
+    li.textContent = `„${text.trim()}“`;
+    if (code) { const b = document.createElement('b'); b.textContent = ` → ${code}`; li.append(b); li.className = 'hit'; }
+    logEl.prepend(li);
+    while (logEl.children.length > 5) logEl.lastChild.remove();
+  }
   let rec = null, sentId = null;
   let always = false, wake = null, restartTimer = null;
-  let lastSent = { code: '', at: 0 };
+  const recent = new Map();   // heslo → kedy sme ho poslali (to isté heslo do 30 s nepošleme znova)
 
   function stop() { clearTimeout(restartTimer); try { rec?.abort(); } catch { /* nevadí */ } rec = null; }
 
@@ -125,7 +162,7 @@ export function initDiktovanie({ request, auth }) {
   async function send(r, alts) {
     msgEl.textContent = 'Posielam na počítač…';
     msgEl.className = 'dict-msg';
-    lastSent = { code: r.code, at: Date.now() };
+    recent.set(r.code, Date.now());
     try {
       const spelled = [...r.source].map((h, i) => (h === 'M' || h === 'W' ? i : -1)).filter((i) => i >= 0);
       const rows = await request('/rest/v1/regal_dictation', {
@@ -170,7 +207,7 @@ export function initDiktovanie({ request, auth }) {
     const r0 = new SR();
     rec = r0;
     r0.lang = 'sk-SK';
-    r0.interimResults = !always;     // pri stálom počúvaní ukážeme až hotové heslo (bez blikania rozhovorov)
+    r0.interimResults = true;
     r0.maxAlternatives = 5;
     r0.continuous = always;
     r0.onresult = (e) => {
@@ -178,9 +215,13 @@ export function initDiktovanie({ request, auth }) {
       const alts = Array.from(res).map((x) => x.transcript);
       const r = pick(alts);
       if (always) {
-        if (!res.isFinal || !validCode(r.code)) return;                        // bežný rozhovor sa zahodí
-        if (r.code === lastSent.code && Date.now() - lastSent.at < 20000) return; // to isté heslo povedané dvakrát
-        codeEl.textContent = r.code; heardEl.textContent = `„${r.heard.trim()}“`;
+        heardEl.textContent = r.heard ? `Počujem: „${r.heard.trim()}“` : '';
+        if (!res.isFinal) return;
+        const ok = validCode(r.code);
+        logHeard(r.heard || '', ok ? r.code : '');
+        if (!ok) return;                                                        // bežný rozhovor sa zahodí
+        if (Date.now() - (recent.get(r.code) || 0) < 30000) return;              // to isté heslo povedané dvakrát
+        codeEl.textContent = r.code;
         send(r, alts); showAlts(alts, r);
         return;
       }
@@ -219,6 +260,7 @@ export function initDiktovanie({ request, auth }) {
     alwaysBtn.classList.toggle('on', on);
     alwaysBtn.textContent = on ? 'Počúvam stále – vypnúť' : 'Počúvať stále';
     noteEl.hidden = !on;
+    logEl.hidden = !on;
     againBtn.hidden = on;
     keepAwake(on);
     try { localStorage.setItem('regal-dict-always', on ? '1' : '0'); } catch { /* nevadí */ }
@@ -235,7 +277,7 @@ export function initDiktovanie({ request, auth }) {
   alwaysBtn.addEventListener('click', () => { setAlways(!always); listen(); });
   againBtn.addEventListener('click', listen);
   $('[data-close]').addEventListener('click', () => { dlg.close(); });
-  dlg.addEventListener('close', () => { stop(); keepAwake(false); always = false; alwaysBtn.classList.remove('on'); alwaysBtn.textContent = 'Počúvať stále'; noteEl.hidden = true; againBtn.hidden = false; });
+  dlg.addEventListener('close', () => { stop(); keepAwake(false); always = false; alwaysBtn.classList.remove('on'); alwaysBtn.textContent = 'Počúvať stále'; noteEl.hidden = true; logEl.hidden = true; againBtn.hidden = false; });
   // po návrate do Regálu (obrazovka sa rozsvietila, prepnutie aplikácií) sa stále počúvanie samo obnoví
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible' && dlg.open && always) { keepAwake(true); if (!rec) listen(); }
