@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="sk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Regál – zásady ochrany súkromia</title>
+<style>
+  body { margin: 0; background: #0B1120; color: #EEF1F7; font: 16px/1.6 'Segoe UI', system-ui, sans-serif; }
+  main { max-width: 760px; margin: 0 auto; padding: 32px 20px 60px; }
+  h1 { font-size: 1.7rem; margin: 0 0 4px; } h2 { font-size: 1.15rem; margin: 28px 0 6px; color: #FFC21A; }
+  p, li { color: #CBD2E1; } a { color: #FFC21A; } .muted { color: #7F8AA6; font-size: .9rem; }
+  hr { border: 0; border-top: 1px solid #26314D; margin: 40px 0; }
+</style>
+</head>
+<body><main>
+<h1>Regál – zásady ochrany súkromia</h1>
+<p class="muted">Platí pre aplikáciu Regál (regal-app.github.io) a rozšírenie prehliadača „Regál – kde je zásielka“. Posledná zmena: 9. 12. 2026.</p>
+
+<h2>Na čo Regál slúži</h2>
+<p>Regál je pomôcka pre výdajné miesta zásielok (SPS / Balíkovo a Packeta). Eviduje, na ktorej polici vo výdajni leží zásielka, a na stránkach Balíkova a Packety ukazuje toto miesto pri výdaji, pri príjme od kuriéra a pri zásielkach po úložnej lehote.</p>
+
+<h2>Aké údaje Regál spracúva</h2>
+<ul>
+  <li><b>Prihlásenie výdajne</b> – prihlasovacie meno alebo e-mail a heslo k účtu Regálu (heslo ukladá a overuje služba Supabase, Regál ho nevidí).</li>
+  <li><b>Zásielky výdajne</b> – číslo zásielky, miesto vo výdajni (polica, stôl…), veľkosť, prípadne poznámka a koniec úložnej lehoty.</li>
+  <li><b>Denný prehľad</b> – čas a čísla zásielok pri výdaji, príjme od kuriéra a podaní, suma dobierky pri výdaji, názov kuriéra.</li>
+  <li><b>Nastavenia účtu</b> – mapa políc, mená kuriérov.</li>
+  <li><b>Iba v počítači (rozšírenie)</b> – prihlásenie do Regálu, posledné zadané heslá zákazníkov na vyzdvihnutie (PIN) s číslom zásielky na kontrolu, či bola zásielka vydaná (mažú sa najneskôr po 3 týždňoch), poloha a veľkosť lišty, zapnuté stránky.</li>
+</ul>
+<p><b>Regál neukladá mená, adresy ani telefónne čísla zákazníkov.</b> Rozšírenie na stránkach Balíkova a Packety číta iba čísla zásielok, lehoty a sumy potrebné na zobrazenie miesta zásielky a na denný prehľad. Heslá kuriérov si rozšírenie nepamätá.</p>
+
+<h2>Kde sú údaje uložené a kto k nim má prístup</h2>
+<ul>
+  <li>Údaje výdajne sú uložené v databáze Supabase v EÚ (Frankfurt). Prenos je vždy šifrovaný (HTTPS).</li>
+  <li>Každá výdajňa vidí iba svoje údaje; oddelenie zabezpečuje databáza (pravidlá prístupu podľa účtu).</li>
+  <li>Údaje sa nepredávajú, nezdieľajú s tretími stranami a nepoužívajú na reklamu ani na nič iné než na fungovanie Regálu.</li>
+  <li>K databáze má prístup prevádzkovateľ Regálu kvôli údržbe a pomoci pri problémoch.</li>
+</ul>
+
+<h2>Ako dlho sa údaje uchovávajú</h2>
+<p>Zásielky sa z Regálu odstránia pri výdaji; ostane iba číslo vydanej zásielky s časom výdaja (aby sa nevrátila do zoznamu). Denný prehľad ostáva uložený, kým výdajňa používa Regál alebo kým nepožiada o jeho zmazanie. Pomocné údaje v rozšírení sa mažú automaticky (posledné PIN-y najneskôr po 3 týždňoch).</p>
+
+<h2>Vaše práva</h2>
+<p>Výdajňa môže kedykoľvek požiadať o prehľad svojich údajov, ich opravu alebo zmazanie celého účtu. Po odinštalovaní rozšírenia sa údaje uložené v počítači zmažú.</p>
+
+<h2>Kontakt</h2>
+<p>Tomáš Janderla, tel. 0908 136 046 (v aplikácii Regál aj stránka Pomoc).</p>
+
+<hr>
+
+<h1>Regál – Privacy Policy</h1>
+<p class="muted">Applies to the Regál web app (regal-app.github.io) and the browser extension “Regál – kde je zásielka”. Last updated: 9 Dec 2026.</p>
+<h2>Purpose</h2>
+<p>Regál helps parcel pickup points (SPS / Balíkovo and Packeta in Slovakia) keep track of which shelf a parcel is stored on, and shows that location on the Balíkovo and Packeta pages when handing out parcels, receiving them from couriers and handling parcels past their storage period.</p>
+<h2>Data we handle</h2>
+<ul>
+  <li>Pickup point login (username or e-mail; the password is stored and verified by Supabase Auth).</li>
+  <li>Parcels of the pickup point: tracking number, storage location, size, optional note, end of storage period.</li>
+  <li>Daily log: time and tracking numbers of hand-outs, courier receipts and drop-offs, cash-on-delivery amount, courier name.</li>
+  <li>Account settings: shelf map, courier names.</li>
+  <li>Stored locally in the browser only: Regál login session, recently entered customer pickup codes (PIN) with the tracking number, used to check that the parcel was really handed out (deleted after at most 3 weeks), toolbar position, enabled sites.</li>
+</ul>
+<p><b>Regál does not store customer names, addresses or phone numbers.</b> On the Balíkovo and Packeta pages the extension reads only tracking numbers, storage deadlines and amounts needed to show the parcel location and the daily log. Courier passwords are not stored.</p>
+<h2>Storage, sharing and security</h2>
+<p>Data is stored in a Supabase database in the EU (Frankfurt) and always transmitted over HTTPS. Each pickup point can access only its own data (enforced by database row-level security). Data is not sold, not shared with third parties and not used for advertising or any purpose other than the features of Regál. The operator can access the database for maintenance and support.</p>
+<h2>Retention and your rights</h2>
+<p>Parcels are removed when handed out; only the tracking number and hand-out time are kept (so the parcel does not reappear). The daily log is kept while the pickup point uses Regál or until deletion is requested. Pickup points can request access to, correction or deletion of their data at any time. Uninstalling the extension removes the data stored in the browser.</p>
+<h2>Contact</h2>
+<p>Tomáš Janderla, phone +421 908 136 046.</p>
+</main></body>
+</html>
