@@ -315,12 +315,13 @@
     dict.bad = true; inp.focus(); inp.select(); hint();
   });
   async function dictPoll() {
-    if (!dictOn || dict || dictBusy || Date.now() < dictPauseUntil || document.visibilityState !== 'visible') return;
+    if (!dictOn || dictBusy || Date.now() < dictPauseUntil || document.visibilityState !== 'visible') return;
     dictBusy = true;
     try {
       const r = await chrome.runtime.sendMessage({ type: 'dictNext' });
       if (!r?.ok) { dictPauseUntil = Date.now() + 15000; return; }
       if (!r.item) return;
+      if (dict) resolveDict(null);          // nové heslo z mobilu nahradí to, ktoré nikto nepotvrdil (zapíše sa ako preskočené)
       dict = { ...r.item, bad: false };
       inp.value = r.item.code;
       inp.focus();

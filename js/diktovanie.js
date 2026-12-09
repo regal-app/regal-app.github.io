@@ -147,10 +147,10 @@ export function initDiktovanie({ request, auth }) {
     while (logEl.children.length > 5) logEl.lastChild.remove();
   }
   let rec = null, sentId = null;
-  let always = false, wake = null, restartTimer = null;
+  let always = false, wake = null, restartTimer = null, closeTimer = null;
   const recent = new Map();   // heslo → kedy sme ho poslali (to isté heslo do 30 s nepošleme znova)
 
-  function stop() { clearTimeout(restartTimer); try { rec?.abort(); } catch { /* nevadí */ } rec = null; }
+  function stop() { clearTimeout(restartTimer); clearTimeout(closeTimer); try { rec?.abort(); } catch { /* nevadí */ } rec = null; }
 
   async function keepAwake(on) {
     try {
@@ -172,6 +172,8 @@ export function initDiktovanie({ request, auth }) {
       sentId = rows?.[0]?.id || null;
       msgEl.textContent = 'Odoslané – na počítači sa vpíše do políčka Heslo ✓';
       msgEl.className = 'dict-msg ok';
+      // jednorazové diktovanie: okno sa po chvíli samo zavrie → ďalšie heslo = znova ťuknúť na mikrofón
+      if (!always) { clearTimeout(closeTimer); closeTimer = setTimeout(() => { if (!always && dlg.open) dlg.close(); }, 2500); }
     } catch (e) {
       msgEl.textContent = `Neodoslalo sa: ${e.message || e}`;
       msgEl.className = 'dict-msg err';
@@ -189,6 +191,7 @@ export function initDiktovanie({ request, auth }) {
       b.type = 'button'; b.className = 'dict-alt'; b.textContent = r.code;
       b.title = 'Poslať toto namiesto';
       b.addEventListener('click', async () => {
+        clearTimeout(closeTimer);
         if (sentId) await request(`/rest/v1/regal_dictation?id=eq.${sentId}&status=eq.pending`, { method: 'DELETE', responseType: 'none', retries: 0 }).catch(() => {});
         codeEl.textContent = r.code; heardEl.textContent = `„${r.heard.trim()}“`;
         send(r, alts);
