@@ -406,6 +406,71 @@
     chrome.runtime.sendMessage({ type: 'logEvent', kind: 'receipt', site: 'sps', data: { courier: p.courier, numbers: p.numbers, missing: p.missing, extra: p.extra } }).catch(() => {});
   }
 
+  // ---------------------------------------------------------------- tlač štítku (keď sa etiketa nedá naskenovať)
+  // Tlačidlo pri každej zásielke + „Tlačiť chýbajúce“ pri kuriérovi. Štítok vytlačí okno Regál – tlač štítkov na počítači.
+  const printed = new Map();   // číslo → { id, at, done, err }
+  const PRINT_ICON = '<svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" style="vertical-align:-3px"><path d="M7 9V3h10v6M7 17H5a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-2M7 14h10v7H7z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>';
+  let printNote = '';
+  async function printOne(number) {
+    const prev = printed.get(number);
+    printed.set(number, { id: null, at: Date.now(), done: false, err: null });
+    paintRowButtons();
+    try {
+      const r = await chrome.runtime.sendMessage({ type: 'printLabel', number });
+      if (!r?.ok) throw new Error(r?.error || 'Regál neodpovedá.');
+      printed.set(number, { id: r.id, at: Date.now(), done: false, err: null });
+    } catch (e) {
+      printed.set(number, { ...(prev || {}), id: null, at: Date.now(), done: false, err: String(e.message || e) });
+    }
+    paintRowButtons(); dirty = true;
+  }
+  async function printMany(numbers) {
+    for (const n of numbers) await printOne(n);
+  }
+  async function pollPrinted() {
+    const wait = [...printed.entries()].filter(([, p]) => p.id && !p.done);
+    if (!wait.length) { printNote = ''; return; }
+    try {
+      const r = await chrome.runtime.sendMessage({ type: 'printState', ids: wait.map(([, p]) => p.id) });
+      if (r?.ok) for (const [n, p] of wait) if (r.state[p.id]) printed.set(n, { ...p, done: true });
+    } catch { /* skúsi znova */ }
+    const stuck = [...printed.values()].some((p) => p.id && !p.done && Date.now() - p.at > 20000);
+    const note = stuck ? 'Štítky čakajú na tlač – je na tomto počítači spustené okno <b>Regál – tlač štítkov</b>?' : '';
+    if (note !== printNote) { printNote = note; dirty = true; }
+    paintRowButtons();
+  }
+  setInterval(pollPrinted, 2500);
+  function btnState(number) {
+    const p = printed.get(number);
+    if (!p) return { t: 'Tlačiť štítok', c: '#EEF1F7', b: '#1A2338', title: 'Vytlačiť štítok s kódom (keď sa etiketa nedá naskenovať)' };
+    if (p.err) return { t: 'Chyba – znova', c: '#fff', b: '#B4232A', title: p.err };
+    if (p.done) return { t: 'Vytlačené ✓', c: '#fff', b: '#17845F', title: 'Štítok je vytlačený – klik = vytlačiť znova' };
+    return { t: 'Tlačím…', c: '#16203A', b: '#FFC21A', title: 'Štítok čaká na tlač' };
+  }
+  /** Tlačidlo „Tlačiť štítok“ do každého riadku zoznamu. */
+  function paintRowButtons(list = rows()) {
+    for (const r of list) {
+      let b = r.row.querySelector(':scope .regal-print-btn');
+      if (!b) {
+        b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'regal-print-btn';
+        b.style.cssText = 'all:unset;box-sizing:border-box;display:inline-flex;align-items:center;gap:5px;margin-left:10px;padding:4px 9px;border-radius:8px;'
+          + 'font:600 12px "Segoe UI",system-ui,sans-serif;cursor:pointer;border:1.5px solid #33405F;white-space:nowrap;vertical-align:middle;';
+        const stop = (e) => { e.stopPropagation(); };
+        b.addEventListener('mousedown', stop); b.addEventListener('pointerdown', stop);
+        b.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); printOne(b.dataset.number); });
+        const cell = r.row.querySelector(':scope > td:last-child, :scope > [role="cell"]:last-child, :scope > mat-cell:last-child, :scope > .mat-mdc-cell:last-child') || r.row;
+        cell.append(b);
+      }
+      const st = btnState(r.number);
+      b.dataset.number = r.number;
+      const html = `${PRINT_ICON}<span>${st.t}</span>`;
+      if (b.innerHTML !== html) b.innerHTML = html;
+      b.style.color = st.c; b.style.background = st.b; b.title = `${st.title} · ${r.number}`;
+    }
+  }
+
   // ---------------------------------------------------------------- panel
   const host = document.createElement('div');
   host.id = 'regal-prijem-host';
@@ -435,6 +500,7 @@
     .link { cursor: pointer; font-size: 12px; color: #FFC21A; font-weight: 600; text-decoration: underline; }
     .scan { padding: 8px 10px; border-radius: 10px; font-size: 13px; line-height: 1.45; display: grid; gap: 4px; background: #1A2338; box-shadow: inset 0 0 0 1px #26314D; }
     .scan.good { background: rgba(47,167,123,.14); box-shadow: inset 0 0 0 1px #2FA77B; } .scan.bad { background: rgba(255,107,107,.12); box-shadow: inset 0 0 0 1px #FF6B6B; }
+    .btn.print { padding: 6px 8px; }
     .scan .miss { color: #FF8A8A; } .scan .extra { color: #F0A23A; } .scan .btn { justify-self: start; margin-top: 2px; }
   </style>
   <div class="card">
@@ -489,6 +555,12 @@
     return out;
   }
 
+  /** Zásielky skupiny, ktoré nie sú v Regáli a štítok sa im ešte netlačil. */
+  function missingToPrint(g) {
+    if (!reg || reg.error) return [];
+    return g.items.map((r) => r.number).filter((n) => !reg.inRegal.has(n) && !printed.has(n));
+  }
+
   function tick(force = false) {
     if (busy) return;
     if (!onPage()) { if (host.isConnected) host.remove(); known = new Map(); reg = null; sweptAll = false; autoDone.clear(); return; }
@@ -507,9 +579,10 @@
       r.row.title = [c ? `Kuriér: ${c.label}${c.none ? ' (bez skenu v Balíkove)' : ''}` : '',
         regOk ? (inR ? `V Regáli: ${placeText(inR)}` : 'V Regáli chýba – nenaskenovaná') : ''].filter(Boolean).join(' · ');
     }
+    paintRowButtons(list);
     checkReceipt();
     refreshRegal();
-    const key = `${[...known.values()].map((r) => `${r.number}:${r.checked ? 1 : 0}:${r.time}`).join(',')}|${responses.length}|${a.field}|${fromServer}|${noneName}|${JSON.stringify(names)}|${reg?.at}`;
+    const key = `${[...known.values()].map((r) => `${r.number}:${r.checked ? 1 : 0}:${r.time}`).join(',')}|${responses.length}|${a.field}|${fromServer}|${noneName}|${JSON.stringify(names)}|${reg?.at}|${printNote}|${[...printed.values()].filter((p) => p.done).length}`;
     if (!force && !dirty && key === lastKey) return;
     dirty = false; lastKey = key;
     if (!host.isConnected) document.documentElement.append(host);
@@ -532,7 +605,11 @@
     body.innerHTML = `${scanHtml()}${head}
       ${groups.map((g, i) => `<div class="g"><span class="t">${g.label} · ${g.items.length} ${plural(g.items.length)}${g.extra}</span>
         <span class="n">${g.items.filter((r) => r.checked).length}/${g.items.length}</span>
-        <span class="btn primary" data-check="${i}">Zaškrtnúť</span><span class="btn" data-uncheck="${i}">Zrušiť</span></div>`).join('') || '<div class="note">V zozname nie sú žiadne zásielky.</div>'}
+        <span class="btn primary" data-check="${i}">Zaškrtnúť</span><span class="btn" data-uncheck="${i}">Zrušiť</span>${(() => {
+          const miss = missingToPrint(g);
+          return miss.length ? `<span class="btn print" data-print="${i}" title="Vytlačiť štítky zásielok, ktoré ešte nie sú v Regáli (nenaskenované)">${PRINT_ICON} ${miss.length}</span>` : '';
+        })()}</div>`).join('') || '<div class="note">V zozname nie sú žiadne zásielky.</div>'}
+      ${printNote ? `<div class="note warn">${printNote}</div>` : ''}
       <div class="note" data-status>Potom klikni <b>Prijať</b>, vyber kuriéra a napíš jeho heslo. Nakoniec <b>Potvrdiť</b>.</div>`;
     body.querySelector('[data-scan-only]')?.addEventListener('click', () => {
       if (!reg || reg.error) return;
@@ -553,6 +630,10 @@
       noneName = v.trim().toUpperCase().slice(0, 20);
       syncNames();
       tick(true);
+    }));
+    body.querySelectorAll('[data-print]').forEach((b) => b.addEventListener('click', () => {
+      const g = groups[+b.dataset.print];
+      if (g) printMany(missingToPrint(g));
     }));
     body.querySelectorAll('[data-check]').forEach((b) => b.addEventListener('click', () => setGroup(groups[+b.dataset.check], true)));
     body.querySelectorAll('[data-uncheck]').forEach((b) => b.addEventListener('click', () => setGroup(groups[+b.dataset.uncheck], false)));

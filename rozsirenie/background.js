@@ -171,6 +171,21 @@ async function settingsSave(courierNames, noCourierName) {
   await api('/rest/v1/regal_settings?on_conflict=user_id', { method: 'POST', body, prefer: 'resolution=merge-duplicates,return=minimal' });
 }
 
+// ------------------------------------------------------------------ tlač štítku z príjmu od kuriéra (fronta regal_print_queue → okno Regál – tlač štítkov)
+async function printLabel(number) {
+  const n = String(number || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+  if (!/^[A-Z0-9]{5,40}$/.test(n)) throw new Error('Neplatné číslo zásielky.');
+  const rows = await api('/rest/v1/regal_print_queue', { method: 'POST', body: { tracking_number: n, source: 'manual' }, prefer: 'return=representation' });
+  return rows?.[0]?.id || null;
+}
+/** Ktoré štítky už počítač vytlačil → { id: true/false } */
+async function printState(ids) {
+  const list = (ids || []).filter((x) => /^[0-9a-f-]{36}$/i.test(x)).slice(0, 100);
+  if (!list.length) return {};
+  const rows = await api(`/rest/v1/regal_print_queue?select=id,printed_at&id=in.(${list.join(',')})`);
+  return Object.fromEntries((rows || []).map((r) => [r.id, Boolean(r.printed_at)]));
+}
+
 // ------------------------------------------------------------------ záznamy dňa (denný prehľad v Regáli)
 async function logEvent(kind, site, data) {
   if (!['receipt', 'delivery', 'submit'].includes(kind)) throw new Error('Neznámy záznam');
@@ -286,6 +301,8 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
           const res = await api('/rest/v1/rpc/regal_set_expiry', { method: 'POST', body: { p_items: (msg.items || []).slice(0, 2000) } });
           return reply({ ok: true, updated: typeof res === 'number' ? res : null });
         }
+        case 'printLabel': return reply({ ok: true, id: await printLabel(msg.number) });
+        case 'printState': return reply({ ok: true, state: await printState(msg.ids) });
         case 'logEvent': await logEvent(msg.kind, msg.site, msg.data); return reply({ ok: true });
         case 'routePin': await routePin(msg.target, msg.pin, sender.tab); return reply({ ok: true });
         case 'queueNext': return reply({ ok: true, item: await queueNext() });
