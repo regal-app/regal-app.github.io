@@ -455,12 +455,16 @@
         b = document.createElement('button');
         b.type = 'button';
         b.className = 'regal-print-btn';
-        b.style.cssText = 'all:unset;box-sizing:border-box;display:inline-flex;align-items:center;gap:5px;margin-left:10px;padding:4px 9px;border-radius:8px;'
-          + 'font:600 12px "Segoe UI",system-ui,sans-serif;cursor:pointer;border:1.5px solid #33405F;white-space:nowrap;vertical-align:middle;';
+        // vždy vpravo v riadku (stĺpec Poznámka) – Balíkovo má riadky z na seba položených buniek, tak ho pripneme absolútne
+        b.style.cssText = 'all:unset;box-sizing:border-box;display:inline-flex;align-items:center;gap:5px;padding:4px 9px;border-radius:8px;'
+          + 'position:absolute;right:14px;top:50%;transform:translateY(-50%);z-index:5;'
+          + 'font:600 12px "Segoe UI",system-ui,sans-serif;cursor:pointer;border:1.5px solid #33405F;white-space:nowrap;';
         const stop = (e) => { e.stopPropagation(); };
         b.addEventListener('mousedown', stop); b.addEventListener('pointerdown', stop);
         b.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); printOne(b.dataset.number); });
-        const cell = r.row.querySelector(':scope > td:last-child, :scope > [role="cell"]:last-child, :scope > mat-cell:last-child, :scope > .mat-mdc-cell:last-child') || r.row;
+        // do tabuľky (tr) patrí tlačidlo do poslednej bunky, inak priamo do riadku
+        const cell = r.row.tagName === 'TR' ? (r.row.querySelector(':scope > td:last-child') || r.row) : r.row;
+        if (getComputedStyle(cell).position === 'static') cell.style.position = 'relative';
         cell.append(b);
       }
       const st = btnState(r.number);
